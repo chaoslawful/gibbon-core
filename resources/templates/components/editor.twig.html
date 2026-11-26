@@ -114,7 +114,7 @@ Rich Text Editor
 
 
 <div id="editorcontainer" class="relative">
-    <textarea class="tinymce w-full ml-0 float-none focus:shadow-none focus:border-gray-500" name="{{ name }}" id="{{ id }}" rows="{{ rows }}" style="height: {{ rows * 18 }}px;" {% if required %} x-validate.required data-error-msg="{{__('This field is required') }}" {% endif %} {{ tinymceInit ? 'data-tinymceinit="true"'}} {{ onKeyDownSubmitUrl ? 'data-autosave="'~onKeyDownSubmitUrl~'"' }} >
+    <textarea class="tinymce w-full ml-0 float-none focus:shadow-none focus:border-gray-500" name="{{ name }}" id="{{ id }}" rows="{{ rows }}" style="height: {{ rows * 18 }}px;" {% if required %} x-validate.required data-error-msg="{{__('This field is required') }}" {% endif %} {{ tinymceInit ? 'data-tinymceinit="true"'}} {% if onKeyDownSubmitUrl %}data-autosave="{{ onKeyDownSubmitUrl }}"{% endif %} >
         {{- value -}}
     </textarea>
 </div>
