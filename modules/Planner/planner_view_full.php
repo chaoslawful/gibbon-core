@@ -35,18 +35,28 @@ use Gibbon\Domain\Timetable\TimetableDayDateGateway;
 use Gibbon\Domain\School\SchoolYearSpecialDayGateway;
 use Gibbon\Domain\Attendance\AttendanceLogPersonGateway;
 use Gibbon\Domain\Attendance\AttendanceLogCourseClassGateway;
+use Gibbon\Services\Timetable\EffectivePeriodService;
 
 //Module includes
 require_once __DIR__ . '/moduleFunctions.php';
 require_once __DIR__ . '/../Attendance/moduleFunctions.php';
 require_once __DIR__ . '/../Attendance/src/AttendanceView.php';
 
+$coverLesson = false;
 if (isActionAccessible($guid, $connection2, '/modules/Planner/planner_view_full.php') == false) {
+    $entryID = $_GET['gibbonPlannerEntryID'] ?? '';
+    $entry = $entryID ? $container->get(PlannerEntryGateway::class)->getByID($entryID) : [];
+    $coverLesson = !empty($entry) && $container->get(EffectivePeriodService::class)->canViewPlannerEntry((string) $session->get('gibbonPersonID'), $entry);
+}
+if (isActionAccessible($guid, $connection2, '/modules/Planner/planner_view_full.php') == false && !$coverLesson) {
     //Acess denied
     $page->addError(__('Your request failed because you do not have access to this action.'));
 } else {
     //Get action with highest precendence
     $highestAction = getHighestGroupedAction($guid, $_GET['q'], $connection2);
+    if ($highestAction == false && $coverLesson) {
+        $highestAction = 'Lesson Planner_viewOnly';
+    }
     if ($highestAction == false) {
         $page->addError(__('The highest grouped action cannot be determined.'));
     } else {

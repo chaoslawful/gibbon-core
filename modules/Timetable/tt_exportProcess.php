@@ -20,6 +20,8 @@ along with this program. If not, see <http://www.gnu.org/licenses/>.
 */
 
 use Gibbon\Domain\System\NotificationGateway;
+use Gibbon\Domain\School\SchoolYearGateway;
+use Gibbon\Services\Timetable\EffectivePeriodService;
 
 include '../../gibbon.php';
 
@@ -32,26 +34,16 @@ if (isActionAccessible($guid, $connection2, '/modules/Timetable/tt.php') == fals
     date_default_timezone_set($session->get('timezone'));
     $vCalendar = new \Eluceo\iCal\Component\Calendar('Calendar Export');
 
-    $data0 = array('gibbonSchoolYearID' => $session->get('gibbonSchoolYearID'));
-    $sql0 = 'SELECT * FROM gibbonTTDayDate JOIN gibbonTTDay on gibbonTTDayDate.gibbonTTDayID=gibbonTTDay.gibbonTTDayID WHERE date >= (SELECT firstDay FROM gibbonSchoolYear WHERE gibbonSchoolYearID=:gibbonSchoolYearID) AND date <= (SELECT lastDay FROM gibbonSchoolYear WHERE gibbonSchoolYearID=:gibbonSchoolYearID)';
-    $result0 = $connection2->prepare($sql0);
-    $result0->execute($data0);
-    if ($result0->rowCount() < 1) {
+    $schoolYear = $container->get(SchoolYearGateway::class)->getByID($session->get('gibbonSchoolYearID'));
+    $rows = !empty($schoolYear)
+        ? $container->get(EffectivePeriodService::class)->forPerson((string) ($_POST['superSecretHiddenValue'] ?? ''), $schoolYear['firstDay'], $schoolYear['lastDay'])
+        : [];
+    if (empty($rows)) {
     } else {
-        while ($values0 = $result0->fetch()) {
-            $data1 = array( 'gibbonTTDayID' => $values0['gibbonTTDayID'], 'gibbonPersonID' => $_POST['superSecretHiddenValue']);
-            $sql1 = 'SELECT timeStart, timeEnd, gibbonCourse.name FROM gibbonTTDayRowClass
-                      JOIN gibbonTTColumnRow on gibbonTTDayRowClass.gibbonTTColumnRowID = gibbonTTColumnRow.gibbonTTColumnRowID
-                      JOIN gibbonCourseClassPerson on gibbonTTDayRowClass.gibbonCourseClassID = gibbonCourseClassPerson.gibbonCourseClassID
-                      JOIN gibbonCourseClass on gibbonCourseClass.gibbonCourseClassID = gibbonCourseClassPerson.gibbonCourseClassID
-                      JOIN gibbonCourse on gibbonCourseClass.gibbonCourseID = gibbonCourse.gibbonCourseID
-                      WHERE gibbonTTDayID=:gibbonTTDayID
-                      AND gibbonPersonID=:gibbonPersonID';
-            $result1 = $connection2->prepare($sql1);
-            $result1->execute($data1);
-            if ($result1->rowCount() < 1) {
-            } else {
-                while ($values1 = $result1->fetch()) {
+        foreach ($rows as $values1) {
+            if (empty($values1['countsAsTeaching']) || empty($values1['timeStart'])) {
+                continue;
+            }
                   $vEvent = new \Eluceo\iCal\Component\Event();
                   if ((int)$_POST['options']!=(int)('options')) {
                     // Alarm Creation
@@ -62,17 +54,16 @@ if (isActionAccessible($guid, $connection2, '/modules/Timetable/tt.php') == fals
                     $vEvent->addComponent($vAlarm);
                   } else {}
                     // Event Creation
-                  $vEvent->setDtStart(new \DateTime($values0['date'].' '.$values1['timeStart']));
-                  $vEvent->setDtEnd(new \DateTime($values0['date'].' '.$values1['timeEnd']));
+                  $summary = trim(($values1['courseNameShort'] ?? $values1['courseName'] ?? '').' '.($values1['classNameShort'] ?? ''));
+                  $vEvent->setDtStart(new \DateTime($values1['date'].' '.$values1['timeStart']));
+                  $vEvent->setDtEnd(new \DateTime($values1['date'].' '.$values1['timeEnd']));
                       if ( $_POST['prefix'] != '') {
-                        $vEvent->setSummary($_POST['prefix'] . ' | ' . $values1['name']);
+                        $vEvent->setSummary($_POST['prefix'] . ' | ' . $summary);
                       } else {
-                        $vEvent->setSummary($values1['name']);
+                        $vEvent->setSummary($summary);
                       }
                   $vEvent->setUseTimezone(true);
                   $vCalendar->addComponent($vEvent);
-                }
-            }
         }
         // Notification settings
         $gateway = new NotificationGateway($pdo);

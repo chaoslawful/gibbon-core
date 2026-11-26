@@ -31,6 +31,7 @@ use Gibbon\Domain\Activities\ActivityGateway;
 use Gibbon\Domain\Staff\StaffDutyPersonGateway;
 use Gibbon\UI\Timetable\Layers\AbstractTimetableLayer;
 use Gibbon\Domain\School\SchoolYearSpecialDayGateway;
+use Gibbon\Domain\Timetable\TimetableChangeItemGateway;
 
 /**
  * Timetable UI: StaffCoverLayer
@@ -45,14 +46,16 @@ class StaffCoverLayer extends AbstractTimetableLayer
     protected $staffDutyPersonGateway;
     protected $specialDayGateway;
     protected $activityGateway;
+    protected $changeItems;
 
-    public function __construct(StaffCoverageGateway $staffCoverageGateway, PlannerEntryGateway $plannerEntryGateway, StaffDutyPersonGateway $staffDutyPersonGateway, ActivityGateway $activityGateway, SchoolYearSpecialDayGateway $specialDayGateway)
+    public function __construct(StaffCoverageGateway $staffCoverageGateway, PlannerEntryGateway $plannerEntryGateway, StaffDutyPersonGateway $staffDutyPersonGateway, ActivityGateway $activityGateway, SchoolYearSpecialDayGateway $specialDayGateway, TimetableChangeItemGateway $changeItems)
     {
         $this->staffCoverageGateway = $staffCoverageGateway;
         $this->plannerEntryGateway = $plannerEntryGateway;
         $this->staffDutyPersonGateway = $staffDutyPersonGateway;
         $this->specialDayGateway = $specialDayGateway;
         $this->activityGateway = $activityGateway;
+        $this->changeItems = $changeItems;
 
         $this->name = __('Staff Cover');
         $this->color = 'pink';
@@ -77,6 +80,9 @@ class StaffCoverLayer extends AbstractTimetableLayer
         $canViewPlanner = Access::allows('Planner', 'planner_view_full');
 
         foreach ($staffCoverage as $coverage) {
+            if (!empty($coverage['gibbonCourseClassID']) && !empty($coverage['gibbonTTDayRowClassID']) && $this->changeItems->hasActive((string) $coverage['gibbonTTDayRowClassID'], (string) $coverage['date'])) {
+                continue;
+            }
             $specialDay = $specialDays[$coverage['date']] ?? [];
             $fullName = !empty($coverage['surnameAbsence']) 
                 ? Format::name($coverage['titleAbsence'], $coverage['preferredNameAbsence'], $coverage['surnameAbsence'], 'Staff', false, true)

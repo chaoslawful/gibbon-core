@@ -30,6 +30,10 @@ use Gibbon\Module\Staff\View\CoverageTodayView;
 use Gibbon\Module\Staff\View\StaffCard;
 use Gibbon\Module\Staff\Tables\AbsenceFormats;
 use Gibbon\Module\Staff\Tables\CoverageCalendar;
+use Gibbon\Domain\Planner\PlannerEntryGateway;
+use Gibbon\Domain\Timetable\TimetableChangeItemGateway;
+use Gibbon\Http\Url;
+use Gibbon\Services\Timetable\EffectivePeriodService;
 
 if (isActionAccessible($guid, $connection2, '/modules/Staff/coverage_my.php') == false) {
     // Access denied
@@ -49,6 +53,38 @@ if (isActionAccessible($guid, $connection2, '/modules/Staff/coverage_my.php') ==
 
     $urgencyThreshold = $settingGateway->getSettingByScope('Staff', 'urgencyThreshold');
     $coverageMode =  $settingGateway->getSettingByScope('Staff', 'coverageMode');
+
+    $todayChanges = $container->get(TimetableChangeItemGateway::class)->selectByDate(date('Y-m-d'))->fetchAll();
+    $myChanges = array_filter($todayChanges, function ($item) use ($gibbonPersonID) {
+        return ($item['gibbonPersonIDReplacement'] ?? '') == $gibbonPersonID && ($item['status'] ?? '') == 'Published';
+    });
+    if (!empty($myChanges)) {
+        $page->write('<h2>'.__("Today's Coverage").'</h2>');
+        echo '<ul>';
+        foreach ($myChanges as $item) {
+            $label = trim(($item['courseNameShort'] ?? '').'.'.($item['classNameShort'] ?? ''), '.');
+            $attendance = Url::fromModuleRoute('Attendance', 'attendance_take_byCourseClass')->withQueryParams([
+                'gibbonCourseClassID' => $item['gibbonCourseClassID'],
+                'gibbonTTDayRowClassID' => $item['gibbonTTDayRowClassID'],
+                'currentDate' => $item['date'],
+            ]);
+            echo '<li>'.htmlPrep(($item['period'] ?? '').' '.$label.' '.($item['roomName'] ?? '').' '.Format::name('', $item['preferredNameOriginal'] ?? '', $item['surnameOriginal'] ?? '', 'Staff', false, true));
+            if (!empty($item['notes'])) {
+                echo '<br/>'.htmlPrep($item['notes']);
+            }
+            if (!empty($item['attachmentContent'])) {
+                echo '<br/>'.Format::link($item['attachmentContent'], __('Attachment'));
+            }
+            echo '<br/>'.Format::link($attendance, __('Take Attendance'));
+            $entry = $container->get(PlannerEntryGateway::class)->getPlannerEntryByClassTimes($item['gibbonCourseClassID'] ?? '', $item['date'], $item['timeStart'] ?? '', $item['timeEnd'] ?? '');
+            if (!empty($entry) && $container->get(EffectivePeriodService::class)->canViewPlannerEntry((string) $gibbonPersonID, $entry)) {
+                echo ' '.Format::link(Url::fromModuleRoute('Planner', 'planner_view_full')->withQueryParams(['gibbonPlannerEntryID' => $entry['gibbonPlannerEntryID']]), __('Lesson Plan'));
+            }
+            echo '</li>';
+        }
+        echo '</ul>';
+        $displayCount++;
+    }
 
     // TODAY'S COVERAGE
     $criteria = $staffCoverageGateway->newQueryCriteria(true)

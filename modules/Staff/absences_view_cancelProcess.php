@@ -25,6 +25,7 @@ use Gibbon\Domain\Staff\StaffCoverageGateway;
 use Gibbon\Module\Staff\CoverageNotificationProcess;
 use Gibbon\Domain\Staff\StaffAbsenceDateGateway;
 use Gibbon\Module\Staff\AbsenceNotificationProcess;
+use Gibbon\Services\Timetable\TimetableChangeService;
 
 require_once '../../gibbon.php';
 
@@ -80,6 +81,11 @@ if (isActionAccessible($guid, $connection2, '/modules/Staff/absences_view_byPers
         $URL .= '&return=error2';
         header("Location: {$URL}");
         exit;
+    }
+
+    $lessonChanges = $container->get(TimetableChangeService::class)->cancelForAbsence($gibbonStaffAbsenceID);
+    if (!empty($lessonChanges['published'])) {
+        $session->set('timetableChangeStillPublished', $lessonChanges['published']);
     }
 
     // If the coverage is for a particular absence, ensure this exists

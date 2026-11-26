@@ -40,6 +40,7 @@ use Gibbon\Module\Staff\Messages\NewCoverageRequest;
 use Gibbon\Module\Staff\Messages\NewAbsenceWithCoverage;
 use Gibbon\Domain\Staff\StaffAbsenceGateway;
 use Gibbon\Module\Staff\Messages\AbsenceWithCoverageCancelled;
+use Gibbon\Module\Staff\Messages\TimetableChangeNotice;
 
 /**
  * CoverageNotificationProcess
@@ -404,5 +405,17 @@ class CoverageNotificationProcess extends BackgroundProcess
         });
 
         return $dates;
+    }
+
+    /**
+     * @param array<int, string|null> $personIDs
+     */
+    public function notifyTimetableChange(array $personIDs, string $text, string $senderID, bool $urgent = false): void
+    {
+        $personIDs = array_values(array_unique(array_filter($personIDs)));
+        if ($personIDs === []) {
+            return;
+        }
+        $this->messageSender->send(new TimetableChangeNotice($text, $urgent), $personIDs, $senderID);
     }
 }

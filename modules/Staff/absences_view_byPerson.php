@@ -37,6 +37,12 @@ if (isActionAccessible($guid, $connection2, '/modules/Staff/absences_view_byPers
 } else {
     $page->breadcrumbs->add(__('View Absences'));
 
+    $stillPublished = $session->get('timetableChangeStillPublished');
+    if (!empty($stillPublished)) {
+        $session->set('timetableChangeStillPublished', null);
+        $page->addAlert(__('This absence has published lesson changes. They were kept so the covering teacher is not dropped without a decision. Open Daily Coverage Planner to keep or replace each one.'), 'warning');
+    }
+
     $highestAction = getHighestGroupedAction($guid, $_GET['q'], $connection2);
     if (empty($highestAction)) {
         $page->addError(__('You do not have access to this action.'));

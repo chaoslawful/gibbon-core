@@ -23,6 +23,7 @@ use Gibbon\Forms\Form;
 use Gibbon\Services\Format;
 use Gibbon\Forms\DatabaseFormFactory;
 use Gibbon\Domain\System\SettingGateway;
+use Gibbon\Services\Timetable\EffectivePeriodService;
 use Gibbon\Module\Attendance\AttendanceView;
 use Gibbon\Domain\Timetable\TimetableDayDateGateway;
 
@@ -83,10 +84,14 @@ if (isActionAccessible($guid, $connection2, "/modules/Attendance/attendance_take
 
     $row = $form->addRow();
     $row->addLabel('gibbonCourseClassID', __('Class'));
-    $row->addSelectClass('gibbonCourseClassID', $session->get('gibbonSchoolYearID'), $session->get('gibbonPersonID'), array('attendance' => 'Y'))
+    $classSelect = $row->addSelectClass('gibbonCourseClassID', $session->get('gibbonSchoolYearID'), $session->get('gibbonPersonID'), array('attendance' => 'Y'))
         ->required()
         ->selected($gibbonCourseClassID)
         ->placeholder();
+    $covering = $container->get(EffectivePeriodService::class)->classesOnDate((string) $session->get('gibbonPersonID'), (string) $currentDate);
+    if (!empty($covering)) {
+        $classSelect->fromArray([__('Covering') => $covering]);
+    }
 
     $row = $form->addRow();
     $row->addLabel('currentDate', __('Date'));

@@ -28,6 +28,7 @@ use Gibbon\Domain\System\SettingGateway;
 use Gibbon\Domain\Staff\StaffCoverageGateway;
 use Gibbon\Domain\Staff\StaffCoverageDateGateway;
 use Gibbon\Module\Staff\Tables\AbsenceFormats;
+use Gibbon\Domain\Timetable\TimetableChangeItemGateway;
 
 if (isActionAccessible($guid, $connection2, '/modules/Staff/coverage_planner.php') == false) {
     // Access denied
@@ -95,6 +96,23 @@ if (isActionAccessible($guid, $connection2, '/modules/Staff/coverage_planner.php
         ->displayLabel()
         ->setClass('float-right')
         ->getOutput();
+
+    $changeItems = $container->get(TimetableChangeItemGateway::class)->selectByDate($date->format('Y-m-d'))->fetchAll();
+    if (!empty($changeItems)) {
+        echo '<h2>'.__('Lesson Changes').'</h2>';
+        echo '<table class="w-full text-sm mb-6">';
+        echo '<tr><th>'.__('Period').'</th><th>'.__('Class').'</th><th>'.__('Status').'</th><th>'.__('Substitute').'</th><th></th></tr>';
+        foreach ($changeItems as $item) {
+            $name = trim(($item['preferredNameReplacement'] ?? '').' '.($item['surnameReplacement'] ?? ''));
+            $assign = Url::fromModuleRoute('Timetable', 'tt_change_assignProcess.php')->withQueryParams(['gibbonTTChangeItemID' => $item['gibbonTTChangeItemID']]);
+            echo '<tr><td>'.htmlPrep($item['period']).'</td><td>'.htmlPrep(($item['courseNameShort'] ?? '').'.'.($item['classNameShort'] ?? '')).'</td><td>'.htmlPrep($item['status'].' '.$item['action']).'</td><td>'.htmlPrep($name).'</td><td>';
+            if ($item['status'] != 'Published') {
+                echo Format::link($assign, __('Assign'));
+            }
+            echo '</td></tr>';
+        }
+        echo '</table>';
+    }
 
     echo '<h2>'.__(Format::dayOfWeekName($date->format('Y-m-d'))).'</h2>';
     echo '<p>'.Format::dateReadable($date->format('Y-m-d')).'</p>';

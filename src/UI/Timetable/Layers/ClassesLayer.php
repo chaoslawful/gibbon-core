@@ -31,6 +31,7 @@ use Gibbon\Domain\School\SchoolYearSpecialDayGateway;
 use Gibbon\Domain\Planner\PlannerEntryGateway;
 use Gibbon\Domain\User\UserGateway;
 use Gibbon\Contracts\Services\Session;
+use Gibbon\Services\Timetable\EffectivePeriodService;
 
 /**
  * Timetable UI: ClassesLayer
@@ -48,8 +49,9 @@ class ClassesLayer extends AbstractTimetableLayer
     protected $specialDayGateway;
     protected $userGateway;
     protected $actionGateway;
+    protected $effectivePeriods;
 
-    public function __construct(Session $session, PlannerEntryGateway $plannerEntryGateway, TimetableDayGateway $timetableDayGateway, TimetableDayDateGateway $timetableDayDateGateway, SchoolYearSpecialDayGateway $specialDayGateway, UserGateway $userGateway)
+    public function __construct(Session $session, PlannerEntryGateway $plannerEntryGateway, TimetableDayGateway $timetableDayGateway, TimetableDayDateGateway $timetableDayDateGateway, SchoolYearSpecialDayGateway $specialDayGateway, UserGateway $userGateway, EffectivePeriodService $effectivePeriods)
     {
         $this->session = $session;
 
@@ -58,6 +60,7 @@ class ClassesLayer extends AbstractTimetableLayer
         $this->timetableDayDateGateway = $timetableDayDateGateway;
         $this->specialDayGateway = $specialDayGateway;
         $this->userGateway = $userGateway;
+        $this->effectivePeriods = $effectivePeriods;
 
         $this->name = 'Classes';
         $this->color = 'blue';
@@ -89,7 +92,13 @@ class ClassesLayer extends AbstractTimetableLayer
 
         $lessons = $this->plannerEntryGateway->selectPlannerEntriesByPersonAndDateRange($context->get('gibbonPersonID'), $dateRange->getStartDate()->format('Y-m-d'), $dateRange->getEndDate()->format('Y-m-d'))->fetchGroupedUnique();
 
-        $classes = $this->timetableDayDateGateway->selectTimetabledPeriodsByPersonAndDateRange($context->get('gibbonPersonID'), $dateRange->getStartDate()->format('Y-m-d'), $dateRange->getEndDate()->format('Y-m-d'))->fetchAll();
+        $classes = $this->effectivePeriods->forPerson(
+            (string) $context->get('gibbonPersonID'),
+            $dateRange->getStartDate()->format('Y-m-d'),
+            $dateRange->getEndDate()->format('Y-m-d'),
+            null,
+            $context->get('gibbonPersonID') == $this->session->get('gibbonPersonID')
+        );
 
         $ttRowClassIDs = array_column($classes, 'gibbonTTDayRowClassID');
         $classTeachers = $this->timetableDayGateway->selectTTDayRowClassTeachersByID($ttRowClassIDs)->fetchGrouped();
@@ -140,8 +149,22 @@ class ClassesLayer extends AbstractTimetableLayer
                     ->set('phone', $class['phoneChange']);
             }
 
+            if (!empty($class['changeStatus']) && in_array($class['changeStatus'], ['released', 'cancelled', 'pending', 'study', 'notRequired'], true)) {
+                $label = [
+                    'released' => __('Covered'),
+                    'cancelled' => __('Cancelled'),
+                    'pending' => __('Cover Required'),
+                    'study' => __('Study'),
+                    'notRequired' => __('Not Required'),
+                ][$class['changeStatus']];
+                $item->addStatus('changed')
+                    ->set('description', $label)
+                    ->set('style', 'stripe')
+                    ->set('color', 'gray');
+            }
+
             // Handle covered class
-            if ($canViewCoverage && !empty($class['coverageID'])) {
+            if ($canViewCoverage && !empty($class['coverageID']) && empty($class['gibbonTTChangeItemID'])) {
                 $person = $this->userGateway->getByID($class['coveragePerson'], ['title', 'surname', 'preferredName']);
                 $description = !empty($person)
                     ? __('Covered by {name}', ['name' => Format::name($person['title'], $person['preferredName'], $person['surname'], 'Staff', false, true)])

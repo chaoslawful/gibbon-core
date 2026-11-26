@@ -26,6 +26,7 @@ use Gibbon\Domain\Staff\StaffAbsenceDateGateway;
 use Gibbon\Domain\Staff\StaffCoverageGateway;
 use Gibbon\Domain\Staff\StaffCoverageDateGateway;
 use Gibbon\Module\Staff\CoverageNotificationProcess;
+use Gibbon\Services\Timetable\TimetableChangeService;
 use Gibbon\Data\Validator;
 
 require_once '../../gibbon.php';
@@ -154,9 +155,32 @@ if (isActionAccessible($guid, $connection2, '/modules/Staff/coverage_request.php
         $requests['broadcast'] = ['data' => $data, 'periods' => $timetableClasses, 'dates' => $requestDates];
     }
 
-    // Create the coverage request(s)
+    $choices = [];
+    foreach ($timetableClasses as $contextCheckboxID) {
+        $parts = explode(':', (string) $contextCheckboxID);
+        if (($parts[1] ?? '') !== 'gibbonTTDayRowClass') {
+            continue;
+        }
+        if (($data['requestType'] ?? '') == 'Broadcast') {
+            $choices[$contextCheckboxID] = 'broadcast';
+            continue;
+        }
+        $chosen = $gibbonPersonIDCoverageList[$contextCheckboxID] ?? '';
+        $choices[$contextCheckboxID] = $chosen === '' ? 'broadcast' : $chosen;
+    }
+    $container->get(TimetableChangeService::class)->recordClassPeriods($absence, $choices, $notesList, $session->get('gibbonPersonID'), $data['requestType']);
+
+    // Create the coverage request(s) for duty and activity only.
     $coverageList = [];
     foreach ($requests as $index => $request) {
+        $request['periods'] = array_values(array_filter($request['periods'] ?? [], function ($contextCheckboxID) {
+            $parts = explode(':', (string) $contextCheckboxID);
+            return ($parts[1] ?? '') !== 'gibbonTTDayRowClass';
+        }));
+        $requests[$index]['periods'] = $request['periods'];
+        if (empty($request['periods']) && empty($request['dates'])) {
+            continue;
+        }
         $gibbonStaffCoverageID = $staffCoverageGateway->insert($request['data']);
         $requests[$index]['gibbonStaffCoverageID'] = str_pad($gibbonStaffCoverageID, 14, '0', STR_PAD_LEFT);
         $coverageList[] = str_pad($gibbonStaffCoverageID, 14, '0', STR_PAD_LEFT);
@@ -173,6 +197,9 @@ if (isActionAccessible($guid, $connection2, '/modules/Staff/coverage_request.php
 
     // Create coverage data per request
     foreach ($requests as $request) {
+        if (empty($request['gibbonStaffCoverageID'])) {
+            continue;
+        }
         $absenceDates = [];
 
         // Get the specific absence dates and times that relate to this request

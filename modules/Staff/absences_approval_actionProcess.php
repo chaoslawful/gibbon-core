@@ -24,6 +24,7 @@ use Gibbon\Domain\Staff\StaffAbsenceGateway;
 use Gibbon\Domain\Staff\StaffCoverageGateway;
 use Gibbon\Module\Staff\AbsenceNotificationProcess;
 use Gibbon\Module\Staff\CoverageNotificationProcess;
+use Gibbon\Services\Timetable\TimetableChangeService;
 use Gibbon\Domain\System\SettingGateway;
 
 require_once '../../gibbon.php';
@@ -88,6 +89,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Staff/absences_approval_ac
     $process->startAbsenceApproval($gibbonStaffAbsenceID);
 
     if ($status == 'Approved') {
+        $container->get(TimetableChangeService::class)->publishNotRequired($gibbonStaffAbsenceID);
         if ($absence['coverageRequired'] == 'N') {
             $process->startNewAbsence($gibbonStaffAbsenceID);
         } else {

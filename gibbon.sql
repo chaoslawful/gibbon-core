@@ -987,6 +987,7 @@ CREATE TABLE `gibbonAttendanceLogCourseClass` (
   `gibbonCourseClassID` int(8) UNSIGNED ZEROFILL NOT NULL,
   `gibbonTTDayRowClassID` int(12) UNSIGNED ZEROFILL DEFAULT NULL,
   `gibbonPersonIDTaker` int(10) UNSIGNED ZEROFILL NOT NULL,
+  `gibbonTTChangeItemID` int(14) UNSIGNED ZEROFILL DEFAULT NULL,
   `date` date DEFAULT NULL,
   `timestampTaken` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -6589,6 +6590,68 @@ CREATE TABLE `gibbonTTSpaceChange` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `gibbonTTChange`
+--
+
+CREATE TABLE `gibbonTTChange` (
+  `gibbonTTChangeID` int(14) UNSIGNED ZEROFILL NOT NULL,
+  `gibbonSchoolYearID` int(3) UNSIGNED ZEROFILL NOT NULL,
+  `type` enum('Cover','Swap','Reschedule','Cancel','Room','Add','BulkReplace','Mixed') NOT NULL DEFAULT 'Cover',
+  `status` enum('Draft','Pending Confirmation','Pending','Published','Declined','Cancelled') NOT NULL DEFAULT 'Draft',
+  `reasonCode` varchar(60) DEFAULT NULL,
+  `reason` text,
+  `gibbonStaffAbsenceID` int(14) UNSIGNED ZEROFILL DEFAULT NULL,
+  `dateStart` date DEFAULT NULL,
+  `dateEnd` date DEFAULT NULL,
+  `patternNote` varchar(255) DEFAULT NULL,
+  `gibbonPersonIDRequester` int(10) UNSIGNED ZEROFILL NOT NULL,
+  `gibbonPersonIDConfirmer` int(10) UNSIGNED ZEROFILL DEFAULT NULL,
+  `gibbonPersonIDPublisher` int(10) UNSIGNED ZEROFILL DEFAULT NULL,
+  `timestampCreated` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `timestampPublished` timestamp NULL DEFAULT NULL,
+  `urgent` enum('N','Y') NOT NULL DEFAULT 'N',
+  `notifyStudents` enum('N','Y') NOT NULL DEFAULT 'N',
+  `notifyParents` enum('N','Y') NOT NULL DEFAULT 'N',
+  `canEditPlanner` enum('N','Y') NOT NULL DEFAULT 'N'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `gibbonTTChangeItem`
+--
+
+CREATE TABLE `gibbonTTChangeItem` (
+  `gibbonTTChangeItemID` int(14) UNSIGNED ZEROFILL NOT NULL,
+  `gibbonTTChangeID` int(14) UNSIGNED ZEROFILL NOT NULL,
+  `action` enum('ReplaceTeacher','Move','Cancel','Study','NotRequired','Add','RoomOnly') NOT NULL,
+  `gibbonTTDayRowClassID` int(12) UNSIGNED ZEROFILL DEFAULT NULL,
+  `sourceDate` date DEFAULT NULL,
+  `date` date NOT NULL,
+  `gibbonTTColumnRowID` int(8) UNSIGNED ZEROFILL DEFAULT NULL,
+  `gibbonSpaceID` int(10) UNSIGNED ZEROFILL DEFAULT NULL,
+  `gibbonCourseClassID` int(8) UNSIGNED ZEROFILL DEFAULT NULL,
+  `gibbonPersonIDOriginal` int(10) UNSIGNED ZEROFILL DEFAULT NULL,
+  `gibbonPersonIDReplacement` int(10) UNSIGNED ZEROFILL DEFAULT NULL,
+  `gibbonPersonIDSupervisor` int(10) UNSIGNED ZEROFILL DEFAULT NULL,
+  `notes` text,
+  `attachmentType` enum('File','HTML','Link') DEFAULT NULL,
+  `attachmentContent` text,
+  `pairedItemID` int(14) UNSIGNED ZEROFILL DEFAULT NULL,
+  `combineGroup` varchar(40) DEFAULT NULL,
+  `status` enum('Draft','Pending Confirmation','Pending','Published','Declined','Cancelled','Superseded') NOT NULL DEFAULT 'Draft',
+  `requestType` enum('Individual','Broadcast','Assigned') DEFAULT 'Assigned',
+  `substituteTypes` varchar(255) DEFAULT NULL,
+  `supersededByItemID` int(14) UNSIGNED ZEROFILL DEFAULT NULL,
+  `gibbonPersonIDOverride` int(10) UNSIGNED ZEROFILL DEFAULT NULL,
+  `overrideReason` text,
+  `activeSlotDate` varchar(40) DEFAULT NULL,
+  `invalid` enum('N','Y') NOT NULL DEFAULT 'N'
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `gibbonUnit`
 --
 
@@ -8073,6 +8136,24 @@ ALTER TABLE `gibbonTTSpaceChange`
   ADD KEY `date` (`date`);
 
 --
+-- Indexes for table `gibbonTTChange`
+--
+ALTER TABLE `gibbonTTChange`
+  ADD PRIMARY KEY (`gibbonTTChangeID`),
+  ADD KEY `gibbonStaffAbsenceID` (`gibbonStaffAbsenceID`),
+  ADD KEY `status` (`status`);
+
+--
+-- Indexes for table `gibbonTTChangeItem`
+--
+ALTER TABLE `gibbonTTChangeItem`
+  ADD PRIMARY KEY (`gibbonTTChangeItemID`),
+  ADD UNIQUE KEY `activeSlotDate` (`activeSlotDate`),
+  ADD KEY `gibbonTTChangeID` (`gibbonTTChangeID`),
+  ADD KEY `date` (`date`),
+  ADD KEY `gibbonPersonIDReplacement` (`gibbonPersonIDReplacement`);
+
+--
 -- Indexes for table `gibbonUnit`
 --
 ALTER TABLE `gibbonUnit`
@@ -9320,6 +9401,18 @@ ALTER TABLE `gibbonTTSpaceChange`
   MODIFY `gibbonTTSpaceChangeID` int(12) UNSIGNED ZEROFILL NOT NULL AUTO_INCREMENT;
 
 --
+-- AUTO_INCREMENT for table `gibbonTTChange`
+--
+ALTER TABLE `gibbonTTChange`
+  MODIFY `gibbonTTChangeID` int(14) UNSIGNED ZEROFILL NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `gibbonTTChangeItem`
+--
+ALTER TABLE `gibbonTTChangeItem`
+  MODIFY `gibbonTTChangeItemID` int(14) UNSIGNED ZEROFILL NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT for table `gibbonUnit`
 --
 ALTER TABLE `gibbonUnit`
@@ -9360,3 +9453,37 @@ ALTER TABLE `gibbonUsernameFormat`
 --
 ALTER TABLE `gibbonYearGroup`
   MODIFY `gibbonYearGroupID` int(3) UNSIGNED ZEROFILL NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=8;
+
+INSERT INTO `gibbonAction` (`gibbonModuleID`, `name`, `precedence`, `category`, `description`, `URLList`, `entryURL`, `entrySidebar`, `menuShow`, `defaultPermissionAdmin`, `defaultPermissionTeacher`, `defaultPermissionStudent`, `defaultPermissionParent`, `defaultPermissionSupport`, `categoryPermissionStaff`, `categoryPermissionStudent`, `categoryPermissionParent`, `categoryPermissionOther`)
+SELECT m.gibbonModuleID, 'View Timetable Changes', 0, 'Timetable', 'View published and pending lesson changes.', 'tt_change_manage.php,tt_change_report.php', 'tt_change_manage.php', 'Y', 'Y', 'Y', 'Y', 'N', 'N', 'N', 'Y', 'N', 'N', 'N'
+FROM `gibbonModule` m WHERE m.name='Timetable'
+AND NOT EXISTS (SELECT 1 FROM `gibbonAction` a WHERE a.name='View Timetable Changes' AND a.gibbonModuleID=m.gibbonModuleID);
+
+INSERT INTO `gibbonAction` (`gibbonModuleID`, `name`, `precedence`, `category`, `description`, `URLList`, `entryURL`, `entrySidebar`, `menuShow`, `defaultPermissionAdmin`, `defaultPermissionTeacher`, `defaultPermissionStudent`, `defaultPermissionParent`, `defaultPermissionSupport`, `categoryPermissionStaff`, `categoryPermissionStudent`, `categoryPermissionParent`, `categoryPermissionOther`)
+SELECT m.gibbonModuleID, 'Request Timetable Changes', 0, 'Timetable', 'Request a lesson change or accept a broadcast cover.', 'tt_change_manage_add.php,tt_change_manage_addProcess.php,tt_change_acceptProcess.php', 'tt_change_manage_add.php', 'Y', 'Y', 'Y', 'Y', 'N', 'N', 'N', 'Y', 'N', 'N', 'N'
+FROM `gibbonModule` m WHERE m.name='Timetable'
+AND NOT EXISTS (SELECT 1 FROM `gibbonAction` a WHERE a.name='Request Timetable Changes' AND a.gibbonModuleID=m.gibbonModuleID);
+
+INSERT INTO `gibbonAction` (`gibbonModuleID`, `name`, `precedence`, `category`, `description`, `URLList`, `entryURL`, `entrySidebar`, `menuShow`, `defaultPermissionAdmin`, `defaultPermissionTeacher`, `defaultPermissionStudent`, `defaultPermissionParent`, `defaultPermissionSupport`, `categoryPermissionStaff`, `categoryPermissionStudent`, `categoryPermissionParent`, `categoryPermissionOther`)
+SELECT m.gibbonModuleID, 'Publish Timetable Changes', 0, 'Timetable', 'Publish lesson changes for the school.', 'tt_change_manage_add.php,tt_change_manage_addProcess.php,tt_change_assignProcess.php', 'tt_change_manage.php', 'N', 'N', 'Y', 'N', 'N', 'N', 'N', 'Y', 'N', 'N', 'N'
+FROM `gibbonModule` m WHERE m.name='Timetable'
+AND NOT EXISTS (SELECT 1 FROM `gibbonAction` a WHERE a.name='Publish Timetable Changes' AND a.gibbonModuleID=m.gibbonModuleID);
+
+INSERT INTO `gibbonAction` (`gibbonModuleID`, `name`, `precedence`, `category`, `description`, `URLList`, `entryURL`, `entrySidebar`, `menuShow`, `defaultPermissionAdmin`, `defaultPermissionTeacher`, `defaultPermissionStudent`, `defaultPermissionParent`, `defaultPermissionSupport`, `categoryPermissionStaff`, `categoryPermissionStudent`, `categoryPermissionParent`, `categoryPermissionOther`)
+SELECT m.gibbonModuleID, 'Publish Timetable Changes_myDepartment', 0, 'Timetable', 'Publish a lesson change when both teachers are in the same department.', 'tt_change_assignProcess.php', 'tt_change_assignProcess.php', 'N', 'N', 'N', 'N', 'N', 'N', 'N', 'Y', 'N', 'N', 'N'
+FROM `gibbonModule` m WHERE m.name='Timetable'
+AND NOT EXISTS (SELECT 1 FROM `gibbonAction` a WHERE a.name='Publish Timetable Changes_myDepartment' AND a.gibbonModuleID=m.gibbonModuleID);
+
+INSERT INTO `gibbonPermission` (`gibbonRoleID`, `gibbonActionID`)
+SELECT '001', a.gibbonActionID FROM `gibbonAction` a
+JOIN `gibbonModule` m ON m.gibbonModuleID=a.gibbonModuleID
+WHERE m.name='Timetable' AND a.name IN ('View Timetable Changes','Request Timetable Changes','Publish Timetable Changes')
+AND NOT EXISTS (SELECT 1 FROM `gibbonPermission` p WHERE p.gibbonRoleID='001' AND p.gibbonActionID=a.gibbonActionID);
+
+INSERT INTO `gibbonPermission` (`gibbonRoleID`, `gibbonActionID`)
+SELECT r.gibbonRoleID, a.gibbonActionID
+FROM `gibbonRole` r
+JOIN `gibbonAction` a ON a.name IN ('View Timetable Changes','Request Timetable Changes')
+JOIN `gibbonModule` m ON m.gibbonModuleID=a.gibbonModuleID AND m.name='Timetable'
+WHERE r.category='Staff'
+AND NOT EXISTS (SELECT 1 FROM `gibbonPermission` p WHERE p.gibbonRoleID=r.gibbonRoleID AND p.gibbonActionID=a.gibbonActionID);

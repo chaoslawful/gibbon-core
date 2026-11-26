@@ -24,6 +24,7 @@ use Gibbon\Services\Format;
 use Gibbon\Module\Attendance\AttendanceView;
 use Gibbon\Domain\Attendance\AttendanceLogPersonGateway;
 use Gibbon\Domain\Attendance\AttendanceLogCourseClassGateway;
+use Gibbon\Services\Timetable\EffectivePeriodService;
 
 //Gibbon system-wide includes
 require __DIR__ . '/../../gibbon.php';
@@ -110,10 +111,17 @@ else {
                         $classLog = $attendanceLogCourseClassGateway->selectBy(['gibbonCourseClassID' => $gibbonCourseClassID, 'date' => $currentDate])->fetch();
                     }
 
+                    $changeItemID = $container->get(EffectivePeriodService::class)->changeItemForAttendance(
+                        (string) $session->get('gibbonPersonID'),
+                        (string) $gibbonCourseClassID,
+                        (string) $currentDate,
+                        $gibbonTTDayRowClassID ?: null
+                    );
                     if (!empty($classLog)) {
                         $gibbonAttendanceLogCourseClassID = $classLog['gibbonAttendanceLogCourseClassID'];
                         $attendanceLogCourseClassGateway->update($classLog['gibbonAttendanceLogCourseClassID'], [
                             'gibbonPersonIDTaker' => $session->get('gibbonPersonID'),
+                            'gibbonTTChangeItemID' => $changeItemID,
                             'timestampTaken'=>date('Y-m-d H:i:s'),
                         ]);
                     } else {
@@ -121,6 +129,7 @@ else {
                             'gibbonPersonIDTaker' => $session->get('gibbonPersonID'),
                             'gibbonCourseClassID'=>$gibbonCourseClassID,
                             'gibbonTTDayRowClassID' => $gibbonTTDayRowClassID,
+                            'gibbonTTChangeItemID' => $changeItemID,
                             'date'=>$currentDate,
                             'timestampTaken'=>date('Y-m-d H:i:s'),
                         ]);

@@ -1466,11 +1466,32 @@ function renderTTDay($guid, $connection2, $gibbonTTID, $schoolOpen, $startDaySta
             }
 
             $periods = $resultPeriods->rowCount() > 0 ? $resultPeriods->fetchAll() : [];
+            if (!empty($GLOBALS['container'])) {
+                $merged = $GLOBALS['container']->get(\Gibbon\Services\Timetable\EffectivePeriodService::class)->forPerson((string) $gibbonPersonID, $date, $date, $roleCategory == 'Student' ? 'student' : 'teacher', $roleCategory != 'Student');
+                if (!empty($merged)) {
+                    $periods = [];
+                    foreach ($merged as $row) {
+                        if (empty($row['countsAsTeaching']) && !in_array($row['changeStatus'] ?? '', ['released', 'cancelled', 'pending', 'study'], true)) {
+                            continue;
+                        }
+                        $row['name'] = $row['period'] ?? ($row['name'] ?? '');
+                        $row['course'] = $row['courseNameShort'] ?? ($row['course'] ?? '');
+                        $row['class'] = $row['classNameShort'] ?? ($row['class'] ?? '');
+                        if (($row['changeStatus'] ?? '') == 'released') {
+                            $row['coverageStatus'] = 1;
+                        }
+                        $periods[] = $row;
+                    }
+                }
+            }
 
             if (!empty($staffCoverage)) {
+                $changeItems = !empty($GLOBALS['container']) ? $GLOBALS['container']->get(\Gibbon\Domain\Timetable\TimetableChangeItemGateway::class) : null;
                 foreach ($staffCoverage as $coverageDetails) {
                     if ($coverageDetails[4] != $date) continue;
                     $coverage = $coverageDetails[5];
+                    $slotID = $coverage['gibbonTTDayRowClassID'] ?? '';
+                    if ($changeItems && $slotID && $changeItems->hasActive((string) $slotID, $date)) continue;
                     $coverage['coveragePerson'] = $coverageDetails[6];
                     $periods[] = $coverage;
                 }

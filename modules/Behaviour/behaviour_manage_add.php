@@ -24,6 +24,7 @@ use Gibbon\Services\Format;
 use Gibbon\Forms\CustomFieldHandler;
 use Gibbon\Forms\DatabaseFormFactory;
 use Gibbon\Domain\System\SettingGateway;
+use Gibbon\Services\Timetable\EffectivePeriodService;
 
 //Module includes
 require_once __DIR__ . '/moduleFunctions.php';
@@ -217,7 +218,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Behaviour/behaviour_manage
                                 $sqlShow = "SELECT * FROM gibbonCourseClassPerson WHERE gibbonPersonID=:gibbonPersonID AND gibbonCourseClassID=:gibbonCourseClassID AND role='Teacher'";
                                 $resultShow = $connection2->prepare($sqlShow);
                                 $resultShow->execute($dataShow);
-                            if ($resultShow->rowCount() != 1) {
+                            if ($resultShow->rowCount() != 1 && !$container->get(EffectivePeriodService::class)->canAddBehaviour((string) $session->get('gibbonPersonID'), (string) $rowSelect['gibbonCourseClassID'], (string) $rowSelect['date'])) {
                                 $show = false;
                             }
                         }
