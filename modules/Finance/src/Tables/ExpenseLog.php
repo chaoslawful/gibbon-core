@@ -58,9 +58,36 @@ class ExpenseLog
             });
         }
 
+        $exceptionFiles = array();
+        global $pdo;
+        if (isset($pdo)) {
+            $exceptionFiles = expenseExceptionFiles($pdo, $gibbonFinanceExpenseID);
+        }
+
         $table = DataTable::create('expenseLog')->withData($expenses);
 
-        $table->addExpandableColumn('comment')->setExpanded($expanded);
+        $table->addExpandableColumn('comment')->setExpanded($expanded)
+            ->format(function ($log) use ($exceptionFiles) {
+                $comment = (string) ($log['comment'] ?? '');
+                if (($log['action'] ?? '') !== 'Approval - Over Budget') {
+                    return $comment;
+                }
+                $html = nl2br(htmlspecialchars($comment, ENT_QUOTES, 'UTF-8'));
+                global $session;
+                $index = 1;
+                foreach ($exceptionFiles as $file) {
+                    $path = (string) ($file['path'] ?? '');
+                    if ($path === '' || strpos($path, '..') !== false) {
+                        continue;
+                    }
+                    $href = htmlspecialchars(rtrim((string) $session->get('absoluteURL'), '/').'/'.ltrim($path, '/'), ENT_QUOTES, 'UTF-8');
+                    $label = htmlspecialchars(__('Board authorization photograph').' '.$index, ENT_QUOTES, 'UTF-8');
+                    $html .= '<div style="margin-top: 0.5rem">'.Format::photo($path, 75).' <a target="_blank" href="'.$href.'">'.$label.'</a></div>';
+                    ++$index;
+                }
+
+                return $html;
+            });
 
         $table->addColumn('name', __('Person'))
             ->format(Format::using('name', ['title', 'preferredName', 'surname', 'Staff', false, true]));

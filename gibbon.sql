@@ -2187,7 +2187,18 @@ CREATE TABLE `gibbonFinanceExpense` (
   `gibbonPersonIDCreator` int(10) UNSIGNED ZEROFILL NOT NULL,
   `timestampCreator` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   `statusApprovalBudgetCleared` enum('N','Y') NOT NULL DEFAULT 'N',
-  `budgetEncumbered` enum('Y','N') NOT NULL DEFAULT 'N'
+  `budgetEncumbered` enum('Y','N') NOT NULL DEFAULT 'N',
+  `budgetException` enum('Y','N') NOT NULL DEFAULT 'N',
+  `budgetExceptionAmount` decimal(12,2) DEFAULT NULL,
+  `budgetExceptionBalance` decimal(12,2) DEFAULT NULL,
+  `budgetExceptionOverrun` decimal(12,2) DEFAULT NULL,
+  `budgetExceptionAllocation` decimal(12,2) DEFAULT NULL,
+  `budgetExceptionSpent` decimal(12,2) DEFAULT NULL,
+  `budgetExceptionRequested` decimal(12,2) DEFAULT NULL,
+  `budgetExceptionReason` text NULL,
+  `budgetExceptionResolutionDate` date DEFAULT NULL,
+  `gibbonPersonIDBudgetException` int(10) UNSIGNED ZEROFILL DEFAULT NULL,
+  `timestampBudgetException` timestamp NULL DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
@@ -2217,8 +2228,21 @@ CREATE TABLE `gibbonFinanceExpenseLog` (
   `gibbonFinanceExpenseID` int(14) UNSIGNED ZEROFILL NOT NULL,
   `gibbonPersonID` int(10) UNSIGNED ZEROFILL NOT NULL,
   `timestamp` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  `action` enum('Request','Approval - Partial - Budget','Approval - Partial - School','Approval - Final','Approval - Exempt','Rejection','Cancellation','Order','Payment','Reimbursement Request','Reimbursement Completion','Comment','Voucher - Started','Voucher - Invoice Issued','Voucher - Printed','Voucher - Submitted','Voucher - Reissue','Voucher - Assign') NOT NULL,
+  `action` enum('Request','Approval - Partial - Budget','Approval - Partial - School','Approval - Final','Approval - Exempt','Rejection','Cancellation','Order','Payment','Reimbursement Request','Reimbursement Completion','Comment','Voucher - Started','Voucher - Invoice Issued','Voucher - Printed','Voucher - Submitted','Voucher - Reissue','Voucher - Assign','Approval - Over Budget') NOT NULL,
   `comment` text NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `gibbonFinanceExpenseExceptionFile`
+--
+
+CREATE TABLE `gibbonFinanceExpenseExceptionFile` (
+  `gibbonFinanceExpenseExceptionFileID` int(10) UNSIGNED ZEROFILL NOT NULL,
+  `gibbonFinanceExpenseID` int(14) UNSIGNED ZEROFILL NOT NULL,
+  `path` varchar(255) NOT NULL,
+  `sequenceNumber` tinyint UNSIGNED NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- --------------------------------------------------------
@@ -7152,6 +7176,13 @@ ALTER TABLE `gibbonFinanceExpenseLog`
   ADD PRIMARY KEY (`gibbonFinanceExpenseLogID`);
 
 --
+-- Indexes for table `gibbonFinanceExpenseExceptionFile`
+--
+ALTER TABLE `gibbonFinanceExpenseExceptionFile`
+  ADD PRIMARY KEY (`gibbonFinanceExpenseExceptionFileID`),
+  ADD KEY `gibbonFinanceExpenseID` (`gibbonFinanceExpenseID`);
+
+--
 -- Indexes for table `gibbonFinanceFee`
 --
 ALTER TABLE `gibbonFinanceFee`
@@ -8477,6 +8508,12 @@ ALTER TABLE `gibbonFinanceExpenseApprover`
 --
 ALTER TABLE `gibbonFinanceExpenseLog`
   MODIFY `gibbonFinanceExpenseLogID` int(16) UNSIGNED ZEROFILL NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `gibbonFinanceExpenseExceptionFile`
+--
+ALTER TABLE `gibbonFinanceExpenseExceptionFile`
+  MODIFY `gibbonFinanceExpenseExceptionFileID` int(10) UNSIGNED ZEROFILL NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT for table `gibbonFinanceFee`

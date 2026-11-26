@@ -121,7 +121,7 @@ if ($gibbonFinanceBudgetCycleID == '' or $gibbonFinanceBudgetID == '') { echo 'F
                             $pdo->beginTransaction();
                             $budgetTx = true;
                             $balance = budgetBalanceBefore($pdo, $gibbonFinanceBudgetCycleID, $row['gibbonFinanceBudgetID'], $gibbonFinanceExpenseID, true);
-                            if (!budgetAmountFits($balance, $row['countAgainstBudget'], 'Paid', $row['cost'], $paymentAmount)) {
+                            if (!budgetSpendingAllowed($balance, $row, $row['countAgainstBudget'], 'Paid', $row['cost'], $paymentAmount)) {
                                 $pdo->rollBack();
                                 redirectBudgetDenied($URL, $balance);
                             }

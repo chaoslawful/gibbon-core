@@ -136,6 +136,9 @@ if (isActionAccessible($guid, $connection2, '/modules/Finance/expenses_manage_ap
                             $budgetUnfunded = $budgetPosition['unfunded'];
                             $budgetBalance = round($budgetAllocation - $budgetAllocated - $budgetRequested, 2);
                             $thisAmount = expenseCountedAmount($values['countAgainstBudget'], $values['status'], $values['cost'], $values['paymentAmount'] ?? null);
+                            $expenseIsOverBudget = ($values['countAgainstBudget'] == 'Y' && ($values['budgetException'] ?? 'N') !== 'Y' && !budgetAmountFits($budgetBalance, $values['countAgainstBudget'], $values['status'], $values['cost'], $values['paymentAmount'] ?? null));
+                            $anyBudgetShort = $expenseIsOverBudget;
+                            $canChangeBudget = ($highestAction == 'Manage Expenses_all' && $values['statusApprovalBudgetCleared'] == 'Y');
 
                             $form = Form::create('expenseManage', $session->get('absoluteURL').'/modules/'.$session->get('module').'/expenses_manage_approveProcess.php');
 
@@ -233,6 +236,9 @@ if (isActionAccessible($guid, $connection2, '/modules/Finance/expenses_manage_ap
                                     while ($budgetRow = $budgetResult->fetch()) {
                                         $position = budgetPosition($pdo, $gibbonFinanceBudgetCycleID, $budgetRow['gibbonFinanceBudgetID'], $gibbonFinanceExpenseID);
                                         $available = round($position['allocation'] - $position['spent'] - $position['requested'], 2);
+                                        if ($available < $thisAmount) {
+                                            $anyBudgetShort = true;
+                                        }
                                         $budgetFigures[$budgetRow['gibbonFinanceBudgetID']] = array(
                                             'allocation' => number_format($position['allocation'], 2, '.', ','),
                                             'spent' => number_format($position['spent'], 2, '.', ','),
@@ -271,20 +277,62 @@ if (isActionAccessible($guid, $connection2, '/modules/Finance/expenses_manage_ap
                             $expenseLog = $container->get(ExpenseLog::class)->create($gibbonFinanceExpenseID);
                             $form->addRow()->addContent($expenseLog->getOutput());
 
+                            if (($values['budgetException'] ?? 'N') === 'Y') {
+                                $form->addRow()->addContent(renderExpenseExceptionHtml($values, expenseExceptionFiles($pdo, $gibbonFinanceExpenseID)));
+                            }
+
                             $form->addRow()->addHeading('Action', __('Action'));
 
                             $approvalRequired = approvalRequired($guid, $session->get('gibbonPersonID'), $values['gibbonFinanceExpenseID'], $gibbonFinanceBudgetCycleID, $connection2);
-                            if ($approvalRequired != true) {
+                            $canException = overBudgetApprovalAllowed($guid, $session->get('gibbonPersonID'), $values, $gibbonFinanceBudgetCycleID, $connection2)
+                                && $values['countAgainstBudget'] == 'Y'
+                                && ($values['budgetException'] ?? 'N') !== 'Y';
+                            $showException = $canException && ($expenseIsOverBudget || ($canChangeBudget && $anyBudgetShort));
+                            $showStandard = $approvalRequired && (!$expenseIsOverBudget || $canChangeBudget);
+                            $showDecision = $showStandard || $showException || ($approvalRequired && $expenseIsOverBudget);
+                            if (!$showDecision) {
                                 $form->addRow()->addAlert(__('Your approval is not currently required: it is possible someone beat you to it, or you have already approved it.'), 'error');
+                                if ($expenseIsOverBudget) {
+                                    $form->addRow()->addAlert(__('This expense exceeds the budget. A school expense approver who did not create the request can approve it after attaching photographs of the board authorization.'), 'warning');
+                                }
                             } else {
-                                $approvalStatuses = array(
-                                    'Approval - Partial' => __('Approve'),
-                                    'Rejection' => __('Reject'),
-                                    'Comment' => __('Comment'),
-                                );
+                                if ($expenseIsOverBudget && !$showException) {
+                                    $form->addRow()->addAlert(__('This expense exceeds the budget. Standard approval is unavailable. A school expense approver who did not create the request must approve it with photographs of the board authorization.'), 'warning');
+                                }
+                                if ($showException) {
+                                    $form->addRow()->addAlert(__('Over-budget approval is a separate authorization. It requires a written reason, the board resolution date, and photographs of the board authorization. The budget balance is allowed to become negative.'), 'warning');
+                                }
+                                $approvalStatuses = array();
+                                if ($showStandard) {
+                                    $approvalStatuses['Approval - Partial'] = __('Approve');
+                                }
+                                if ($showException) {
+                                    $approvalStatuses['Approval - Over Budget'] = __('Approve over budget');
+                                }
+                                $approvalStatuses['Rejection'] = __('Reject');
+                                $approvalStatuses['Comment'] = __('Comment');
                                 $row = $form->addRow();
                                     $row->addLabel('approval', __('Approval'));
                                     $row->addSelect('approval')->fromArray($approvalStatuses)->required()->placeholder();
+
+                                if ($showException) {
+                                    $form->toggleVisibilityByClass('overBudgetFields')->onSelect('approval')->when('Approval - Over Budget');
+                                    $row = $form->addRow()->addClass('overBudgetFields');
+                                        $row->addLabel('exceptionReason', __('Reason for the over-budget approval'))->description(__('At least 20 characters. Explain why this expense cannot wait, be reduced, or move to another budget.'));
+                                        $row->addTextArea('exceptionReason')->setRows(6)->setClass('w-full');
+                                    $row = $form->addRow()->addClass('overBudgetFields');
+                                        $row->addLabel('exceptionResolutionDate', __('Board resolution date'))->description(__('The date of the board decision. It cannot be in the future.'));
+                                        $row->addDate('exceptionResolutionDate');
+                                    $row = $form->addRow()->addClass('overBudgetFields');
+                                        $row->addLabel('exceptionFile1', __('Board authorization photograph'))->description(__('At least one photograph is required. jpg, jpeg, png, gif, or webp.'));
+                                        $row->addFileUpload('exceptionFile1')->accepts('.jpg,.jpeg,.png,.gif,.webp');
+                                    $row = $form->addRow()->addClass('overBudgetFields');
+                                        $row->addLabel('exceptionFile2', __('Board authorization photograph').' 2');
+                                        $row->addFileUpload('exceptionFile2')->accepts('.jpg,.jpeg,.png,.gif,.webp');
+                                    $row = $form->addRow()->addClass('overBudgetFields');
+                                        $row->addLabel('exceptionFile3', __('Board authorization photograph').' 3');
+                                        $row->addFileUpload('exceptionFile3')->accepts('.jpg,.jpeg,.png,.gif,.webp');
+                                }
 
                                 $col = $form->addRow()->addColumn();
                                     $col->addLabel('comment', __('Comment'));

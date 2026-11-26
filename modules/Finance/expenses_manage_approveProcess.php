@@ -154,7 +154,50 @@ if ($gibbonFinanceBudgetCycleID == '' or $gibbonFinanceBudgetID == '') { echo 'F
                                     header("Location: {$URL}");
                                 } else {
                                     $budgetTx = false;
-                                    if ($approval != 'Rejection' && $approval != 'Comment') {
+                                    $overBudgetApproval = ($approval === 'Approval - Over Budget');
+                                    $exceptionReason = '';
+                                    $exceptionResolutionDate = '';
+                                    $exceptionPhotos = array();
+                                    $exceptionPosition = null;
+                                    $exceptionBalance = null;
+                                    $exceptionAuthorized = null;
+                                    $exceptionOverrun = null;
+                                    if ($overBudgetApproval) {
+                                        if (!overBudgetApprovalAllowed($guid, $session->get('gibbonPersonID'), $row, $gibbonFinanceBudgetCycleID, $connection2)) {
+                                            $URL .= '&return=errorExceptionPerson';
+                                            header("Location: {$URL}");
+                                            exit();
+                                        }
+                                        $exceptionReason = trim((string) ($_POST['exceptionReason'] ?? ''));
+                                        $exceptionResolutionDate = Format::dateConvert($_POST['exceptionResolutionDate'] ?? '');
+                                        $exceptionPhotos = collectExpenseExceptionPhotos();
+                                        if (mb_strlen($exceptionReason) < 20 || !expenseExceptionDateAllowed($exceptionResolutionDate) || count($exceptionPhotos) < 1 || count($exceptionPhotos) > 3 || !expenseExceptionPhotosAreImages($exceptionPhotos)) {
+                                            $URL .= '&return=errorExceptionFields';
+                                            header("Location: {$URL}");
+                                            exit();
+                                        }
+                                        $pdo->beginTransaction();
+                                        $budgetTx = true;
+                                        $lockedExpense = $connection2->prepare('SELECT status, budgetException, countAgainstBudget, cost, paymentAmount FROM gibbonFinanceExpense WHERE gibbonFinanceExpenseID=:gibbonFinanceExpenseID FOR UPDATE');
+                                        $lockedExpense->execute(array('gibbonFinanceExpenseID' => $gibbonFinanceExpenseID));
+                                        $lockedRow = $lockedExpense->fetch();
+                                        if (empty($lockedRow) || $lockedRow['status'] !== 'Requested' || ($lockedRow['budgetException'] ?? 'N') === 'Y') {
+                                            $pdo->rollBack();
+                                            $URL .= '&return=errorExceptionPerson';
+                                            header("Location: {$URL}");
+                                            exit();
+                                        }
+                                        $exceptionPosition = budgetPosition($pdo, $gibbonFinanceBudgetCycleID, $gibbonFinanceBudgetID, $gibbonFinanceExpenseID, true);
+                                        $exceptionBalance = round($exceptionPosition['allocation'] - $exceptionPosition['spent'] - $exceptionPosition['requested'], 2);
+                                        $exceptionAuthorized = expenseCountedAmount($lockedRow['countAgainstBudget'], $lockedRow['status'], $lockedRow['cost'], $lockedRow['paymentAmount']);
+                                        if (!expenseCountsAgainstBudget($lockedRow['countAgainstBudget'], $lockedRow['status']) || budgetAmountFits($exceptionBalance, $lockedRow['countAgainstBudget'], $lockedRow['status'], $lockedRow['cost'], $lockedRow['paymentAmount'])) {
+                                            $pdo->rollBack();
+                                            $URL .= '&return=errorExceptionFit';
+                                            header("Location: {$URL}");
+                                            exit();
+                                        }
+                                        $exceptionOverrun = round($exceptionAuthorized - $exceptionBalance, 2);
+                                    } elseif ($approval != 'Rejection' && $approval != 'Comment') {
                                         if (approvalRequired($guid, $session->get('gibbonPersonID'), $row['gibbonFinanceExpenseID'], $gibbonFinanceBudgetCycleID, $connection2, true) == false) {
                                             $URL .= '&return=error0';
                                             header("Location: {$URL}");
@@ -164,7 +207,9 @@ if ($gibbonFinanceBudgetCycleID == '' or $gibbonFinanceBudgetID == '') { echo 'F
                                             $pdo->beginTransaction();
                                             $budgetTx = true;
                                             $balance = budgetBalanceBefore($pdo, $gibbonFinanceBudgetCycleID, $gibbonFinanceBudgetID, $gibbonFinanceExpenseID, true);
-                                            if (!budgetAmountFits($balance, $row['countAgainstBudget'], $row['status'], $row['cost'], $row['paymentAmount'])) {
+                                            $sameBudget = ((string) $gibbonFinanceBudgetID === (string) $row['gibbonFinanceBudgetID']);
+                                            $covered = $sameBudget && budgetExceptionCovers($row, $row['countAgainstBudget'], $row['status'], $row['cost'], $row['paymentAmount']);
+                                            if (!$covered && !budgetAmountFits($balance, $row['countAgainstBudget'], $row['status'], $row['cost'], $row['paymentAmount'])) {
                                                 $pdo->rollBack();
                                                 redirectBudgetDenied($URL, $balance);
                                             }
@@ -275,6 +320,124 @@ if ($gibbonFinanceBudgetCycleID == '' or $gibbonFinanceBudgetID == '') { echo 'F
                                         $notificationText = __('{person} has commented on your expense request for {title} in budget {budgetName}.', ['person' => $personName, 'title' => $row['title'], 'budgetName' => $row['budget']]);
                                         $notificationSender->addNotification($row['gibbonPersonIDCreator'], $notificationText, 'Finance', "/index.php?q=/modules/Finance/expenses_manage_view.php&gibbonFinanceExpenseID=$gibbonFinanceExpenseID&gibbonFinanceBudgetCycleID=$gibbonFinanceBudgetCycleID&status2=&gibbonFinanceBudgetID2=".$row['gibbonFinanceBudgetID']);
                                         $notificationSender->sendNotifications();
+
+                                        $URLApprove .= '&return=success0';
+                                        header("Location: {$URLApprove}");
+                                    } elseif ($approval == 'Approval - Over Budget') {
+                                        $fileUploader = new Gibbon\FileUploader($pdo, $session);
+                                        $fileUploader->setFileExtensions(array('jpg', 'jpeg', 'png', 'gif', 'webp'));
+                                        $storedPhotos = storeExpenseExceptionPhotos($fileUploader, $exceptionPhotos, $row['title']);
+                                        if (count($storedPhotos) !== count($exceptionPhotos)) {
+                                            deleteExpenseExceptionPhotos($storedPhotos, $session->get('absolutePath'));
+                                            if ($budgetTx) {
+                                                $pdo->rollBack();
+                                            }
+                                            $URL .= '&return=errorExceptionPhoto';
+                                            header("Location: {$URL}");
+                                            exit();
+                                        }
+
+                                        $logComment = sprintf(__('Board resolution date: %1$s'), $exceptionResolutionDate)."\n"
+                                            .sprintf(__('Authorized amount: %1$s'), number_format((float) $exceptionAuthorized, 2, '.', ','))."\n"
+                                            .sprintf(__('Budget before this expense: %1$s'), number_format((float) $exceptionBalance, 2, '.', ','))."\n"
+                                            .sprintf(__('Overrun: %1$s'), number_format((float) $exceptionOverrun, 2, '.', ','))."\n"
+                                            .sprintf(__('Reason: %1$s'), $exceptionReason);
+                                        if (trim((string) $comment) !== '') {
+                                            $logComment .= "\n".trim((string) $comment);
+                                        }
+
+                                        try {
+                                            $data = array(
+                                                'gibbonFinanceExpenseID' => $gibbonFinanceExpenseID,
+                                                'budgetExceptionAmount' => $exceptionAuthorized,
+                                                'budgetExceptionBalance' => $exceptionBalance,
+                                                'budgetExceptionOverrun' => $exceptionOverrun,
+                                                'budgetExceptionAllocation' => $exceptionPosition['allocation'],
+                                                'budgetExceptionSpent' => $exceptionPosition['spent'],
+                                                'budgetExceptionRequested' => $exceptionPosition['requested'],
+                                                'budgetExceptionReason' => $exceptionReason,
+                                                'budgetExceptionResolutionDate' => $exceptionResolutionDate,
+                                                'gibbonPersonIDBudgetException' => $session->get('gibbonPersonID'),
+                                                'timestampBudgetException' => date('Y-m-d H:i:s'),
+                                            );
+                                            $sql = "UPDATE gibbonFinanceExpense SET budgetException='Y', budgetExceptionAmount=:budgetExceptionAmount, budgetExceptionBalance=:budgetExceptionBalance, budgetExceptionOverrun=:budgetExceptionOverrun, budgetExceptionAllocation=:budgetExceptionAllocation, budgetExceptionSpent=:budgetExceptionSpent, budgetExceptionRequested=:budgetExceptionRequested, budgetExceptionReason=:budgetExceptionReason, budgetExceptionResolutionDate=:budgetExceptionResolutionDate, gibbonPersonIDBudgetException=:gibbonPersonIDBudgetException, timestampBudgetException=:timestampBudgetException, statusApprovalBudgetCleared='Y', budgetEncumbered='Y' WHERE gibbonFinanceExpenseID=:gibbonFinanceExpenseID AND budgetException='N'";
+                                            $result = $connection2->prepare($sql);
+                                            $result->execute($data);
+                                            if ($result->rowCount() != 1) {
+                                                throw new PDOException('The over-budget authorization was not saved.');
+                                            }
+                                            $sequence = 1;
+                                            $fileInsert = $connection2->prepare('INSERT INTO gibbonFinanceExpenseExceptionFile SET gibbonFinanceExpenseID=:gibbonFinanceExpenseID, path=:path, sequenceNumber=:sequenceNumber');
+                                            foreach ($storedPhotos as $path) {
+                                                $fileInsert->execute(array('gibbonFinanceExpenseID' => $gibbonFinanceExpenseID, 'path' => $path, 'sequenceNumber' => $sequence));
+                                                ++$sequence;
+                                            }
+                                            $log = $connection2->prepare("INSERT INTO gibbonFinanceExpenseLog SET gibbonFinanceExpenseID=:gibbonFinanceExpenseID, gibbonPersonID=:gibbonPersonID, timestamp='".date('Y-m-d H:i:s')."', action='Approval - Over Budget', comment=:comment");
+                                            $log->execute(array('gibbonFinanceExpenseID' => $gibbonFinanceExpenseID, 'gibbonPersonID' => $session->get('gibbonPersonID'), 'comment' => $logComment));
+                                        } catch (PDOException $e) {
+                                            deleteExpenseExceptionPhotos($storedPhotos, $session->get('absolutePath'));
+                                            if ($budgetTx) {
+                                                $pdo->rollBack();
+                                            }
+                                            $URL .= '&return=error2';
+                                            header("Location: {$URL}");
+                                            exit();
+                                        }
+
+                                        $completion = checkLogForApprovalComplete($guid, $gibbonFinanceExpenseID, $connection2);
+                                        if ($completion == false || $completion == 'none') {
+                                            deleteExpenseExceptionPhotos($storedPhotos, $session->get('absolutePath'));
+                                            if ($budgetTx) {
+                                                $pdo->rollBack();
+                                            }
+                                            $URL .= '&return=error2';
+                                            header("Location: {$URL}");
+                                            exit();
+                                        }
+
+                                        if ($completion == 'school') {
+                                            try {
+                                                $data = array('gibbonFinanceExpenseID' => $gibbonFinanceExpenseID, 'gibbonPersonID' => $session->get('gibbonPersonID'));
+                                                $sql = "INSERT INTO gibbonFinanceExpenseLog SET gibbonFinanceExpenseID=:gibbonFinanceExpenseID, gibbonPersonID=:gibbonPersonID, timestamp='".date('Y-m-d H:i:s')."', action='Approval - Final', comment=''";
+                                                $result = $connection2->prepare($sql);
+                                                $result->execute($data);
+                                                $data = array('gibbonFinanceExpenseID' => $gibbonFinanceExpenseID);
+                                                $sql = "UPDATE gibbonFinanceExpense SET status='Approved' WHERE gibbonFinanceExpenseID=:gibbonFinanceExpenseID";
+                                                $result = $connection2->prepare($sql);
+                                                $result->execute($data);
+                                            } catch (PDOException $e) {
+                                                deleteExpenseExceptionPhotos($storedPhotos, $session->get('absolutePath'));
+                                                if ($budgetTx) {
+                                                    $pdo->rollBack();
+                                                }
+                                                $URL .= '&return=error2';
+                                                header("Location: {$URL}");
+                                                exit();
+                                            }
+                                        }
+
+                                        if ($budgetTx) {
+                                            $pdo->commit();
+                                        }
+
+                                        if ($completion == 'budget') {
+                                            setExpenseNotification($guid, $gibbonFinanceExpenseID, $gibbonFinanceBudgetCycleID, $connection2);
+                                        }
+                                        notifyOverBudgetApproval($notificationSender, $row, $gibbonFinanceBudgetCycleID, $exceptionOverrun, $session->get('gibbonPersonID'), $connection2);
+
+                                        if ($completion == 'school') {
+                                            $notificationExtra = '';
+                                            $purchasingOfficer = $settingGateway->getSettingByScope('Finance', 'purchasingOfficer');
+                                            if ($purchasingOfficer != false and $purchasingOfficer != '' and $row['purchaseBy'] == 'School') {
+                                                $notificationText = sprintf(__('A newly approved expense (%1$s) needs to be purchased from budget "%2$s".'), $row['title'], $row['budget']);
+                                                $notificationSender->addNotification($purchasingOfficer, $notificationText, 'Finance', "/index.php?q=/modules/Finance/expenses_manage_view.php&gibbonFinanceExpenseID=$gibbonFinanceExpenseID&gibbonFinanceBudgetCycleID=$gibbonFinanceBudgetCycleID&status2=&gibbonFinanceBudgetID2=".$row['gibbonFinanceBudgetID']);
+                                                $notificationSender->sendNotifications();
+                                                $notificationExtra = '. '.__('The Purchasing Officer has been alerted, and will purchase the item on your behalf.');
+                                            }
+                                            $notificationText = sprintf(__('Your expense request for "%1$s" in budget "%2$s" has been fully approved.').$notificationExtra, $row['title'], $row['budget']);
+                                            $notificationSender->addNotification($row['gibbonPersonIDCreator'], $notificationText, 'Finance', "/index.php?q=/modules/Finance/expenses_manage_view.php&gibbonFinanceExpenseID=$gibbonFinanceExpenseID&gibbonFinanceBudgetCycleID=$gibbonFinanceBudgetCycleID&status2=&gibbonFinanceBudgetID2=".$row['gibbonFinanceBudgetID']);
+                                            $notificationSender->sendNotifications();
+                                        }
 
                                         $URLApprove .= '&return=success0';
                                         header("Location: {$URLApprove}");

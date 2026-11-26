@@ -237,7 +237,7 @@ function checkLogForApprovalComplete($guid, $gibbonFinanceExpenseID, $connection
                         //Do we have correct number of approvals
                         try {
                             $dataTest = array('gibbonFinanceExpenseID' => $gibbonFinanceExpenseID);
-                            $sqlTest = "SELECT DISTINCT * FROM gibbonFinanceExpenseLog WHERE gibbonFinanceExpenseID=:gibbonFinanceExpenseID AND action='Approval - Partial - School'";
+                            $sqlTest = "SELECT DISTINCT * FROM gibbonFinanceExpenseLog WHERE gibbonFinanceExpenseID=:gibbonFinanceExpenseID AND action IN ('Approval - Partial - School', 'Approval - Over Budget')";
                             $resultTest = $connection2->prepare($sqlTest);
                             $resultTest->execute($dataTest);
                         } catch (PDOException $e) {
@@ -251,7 +251,7 @@ function checkLogForApprovalComplete($guid, $gibbonFinanceExpenseID, $connection
                     } elseif ($expenseApprovalType == 'Chain Of All') { //Chain of all
                         try {
                             $dataApprovers = array('gibbonFinanceExpenseID' => $gibbonFinanceExpenseID);
-                            $sqlApprovers = "SELECT gibbonPerson.gibbonPersonID AS g1, gibbonFinanceExpenseLog.gibbonPersonID AS g2 FROM gibbonFinanceExpenseApprover JOIN gibbonPerson ON (gibbonFinanceExpenseApprover.gibbonPersonID=gibbonPerson.gibbonPersonID) LEFT JOIN gibbonFinanceExpenseLog ON (gibbonFinanceExpenseLog.gibbonPersonID=gibbonFinanceExpenseApprover.gibbonPersonID AND gibbonFinanceExpenseLog.action='Approval - Partial - School' AND gibbonFinanceExpenseLog.gibbonFinanceExpenseID=:gibbonFinanceExpenseID) WHERE gibbonPerson.status='Full' ORDER BY sequenceNumber, surname, preferredName";
+                            $sqlApprovers = "SELECT gibbonPerson.gibbonPersonID AS g1, gibbonFinanceExpenseLog.gibbonPersonID AS g2 FROM gibbonFinanceExpenseApprover JOIN gibbonPerson ON (gibbonFinanceExpenseApprover.gibbonPersonID=gibbonPerson.gibbonPersonID) LEFT JOIN gibbonFinanceExpenseLog ON (gibbonFinanceExpenseLog.gibbonPersonID=gibbonFinanceExpenseApprover.gibbonPersonID AND gibbonFinanceExpenseLog.action IN ('Approval - Partial - School', 'Approval - Over Budget') AND gibbonFinanceExpenseLog.gibbonFinanceExpenseID=:gibbonFinanceExpenseID) WHERE gibbonPerson.status='Full' ORDER BY sequenceNumber, surname, preferredName";
                             $resultApprovers = $connection2->prepare($sqlApprovers);
                             $resultApprovers->execute($dataApprovers);
                         } catch (PDOException $e) {
@@ -349,7 +349,7 @@ function approvalRequired($guid, $gibbonPersonID, $gibbonFinanceExpenseID, $gibb
                             //Check of already approved at school-level
                             try {
                                 $dataApproval = array('gibbonFinanceExpenseID' => $gibbonFinanceExpenseID, 'gibbonPersonID' => $gibbonPersonID);
-                                $sqlApproval = "SELECT * FROM gibbonFinanceExpenseLog WHERE gibbonFinanceExpenseID=:gibbonFinanceExpenseID AND gibbonPersonID=:gibbonPersonID AND action='Approval - Partial - School'";
+                                $sqlApproval = "SELECT * FROM gibbonFinanceExpenseLog WHERE gibbonFinanceExpenseID=:gibbonFinanceExpenseID AND gibbonPersonID=:gibbonPersonID AND action IN ('Approval - Partial - School', 'Approval - Over Budget')";
                                 $resultApproval = $connection2->prepare($sqlApproval);
                                 $resultApproval->execute($dataApproval);
                             } catch (PDOException $e) {
@@ -365,7 +365,7 @@ function approvalRequired($guid, $gibbonPersonID, $gibbonFinanceExpenseID, $gibb
                         //Get notifiers in sequence
                         try {
                             $dataApprovers = array('gibbonFinanceExpenseID' => $gibbonFinanceExpenseID);
-                            $sqlApprovers = "SELECT gibbonPerson.gibbonPersonID AS g1, gibbonFinanceExpenseLog.gibbonPersonID AS g2 FROM gibbonFinanceExpenseApprover JOIN gibbonPerson ON (gibbonFinanceExpenseApprover.gibbonPersonID=gibbonPerson.gibbonPersonID) LEFT JOIN gibbonFinanceExpenseLog ON (gibbonFinanceExpenseLog.gibbonPersonID=gibbonFinanceExpenseApprover.gibbonPersonID AND gibbonFinanceExpenseLog.action='Approval - Partial - School' AND gibbonFinanceExpenseLog.gibbonFinanceExpenseID=:gibbonFinanceExpenseID) WHERE gibbonPerson.status='Full' ORDER BY sequenceNumber, surname, preferredName";
+                            $sqlApprovers = "SELECT gibbonPerson.gibbonPersonID AS g1, gibbonFinanceExpenseLog.gibbonPersonID AS g2 FROM gibbonFinanceExpenseApprover JOIN gibbonPerson ON (gibbonFinanceExpenseApprover.gibbonPersonID=gibbonPerson.gibbonPersonID) LEFT JOIN gibbonFinanceExpenseLog ON (gibbonFinanceExpenseLog.gibbonPersonID=gibbonFinanceExpenseApprover.gibbonPersonID AND gibbonFinanceExpenseLog.action IN ('Approval - Partial - School', 'Approval - Over Budget') AND gibbonFinanceExpenseLog.gibbonFinanceExpenseID=:gibbonFinanceExpenseID) WHERE gibbonPerson.status='Full' ORDER BY sequenceNumber, surname, preferredName";
                             $resultApprovers = $connection2->prepare($sqlApprovers);
                             $resultApprovers->execute($dataApprovers);
                         } catch (PDOException $e) {
@@ -487,7 +487,7 @@ function setExpenseNotification($guid, $gibbonFinanceExpenseID, $gibbonFinanceBu
                         //Get notifiers in sequence
                         try {
                             $dataApprovers = array('gibbonFinanceExpenseID' => $gibbonFinanceExpenseID);
-                            $sqlApprovers = "SELECT gibbonPerson.gibbonPersonID AS g1, gibbonFinanceExpenseLog.gibbonPersonID AS g2 FROM gibbonFinanceExpenseApprover JOIN gibbonPerson ON (gibbonFinanceExpenseApprover.gibbonPersonID=gibbonPerson.gibbonPersonID) LEFT JOIN gibbonFinanceExpenseLog ON (gibbonFinanceExpenseLog.gibbonPersonID=gibbonFinanceExpenseApprover.gibbonPersonID AND gibbonFinanceExpenseLog.action='Approval - Partial - School' AND gibbonFinanceExpenseLog.gibbonFinanceExpenseID=:gibbonFinanceExpenseID) WHERE gibbonPerson.status='Full' ORDER BY sequenceNumber, surname, preferredName";
+                            $sqlApprovers = "SELECT gibbonPerson.gibbonPersonID AS g1, gibbonFinanceExpenseLog.gibbonPersonID AS g2 FROM gibbonFinanceExpenseApprover JOIN gibbonPerson ON (gibbonFinanceExpenseApprover.gibbonPersonID=gibbonPerson.gibbonPersonID) LEFT JOIN gibbonFinanceExpenseLog ON (gibbonFinanceExpenseLog.gibbonPersonID=gibbonFinanceExpenseApprover.gibbonPersonID AND gibbonFinanceExpenseLog.action IN ('Approval - Partial - School', 'Approval - Over Budget') AND gibbonFinanceExpenseLog.gibbonFinanceExpenseID=:gibbonFinanceExpenseID) WHERE gibbonPerson.status='Full' ORDER BY sequenceNumber, surname, preferredName";
                             $resultApprovers = $connection2->prepare($sqlApprovers);
                             $resultApprovers->execute($dataApprovers);
                         } catch (PDOException $e) {
@@ -1555,6 +1555,238 @@ function budgetAmountFits($balance, $countAgainstBudget, $status, $cost, $paymen
     return round((float) $balance, 2) >= expenseCountedAmount($countAgainstBudget, $status, $cost, $paymentAmount);
 }
 
+function budgetExceptionCovers($expense, $countAgainstBudget, $status, $cost, $paymentAmount)
+{
+    if (!is_array($expense) || ($expense['budgetException'] ?? 'N') !== 'Y') {
+        return false;
+    }
+    if (!isset($expense['budgetExceptionAmount']) || !is_numeric($expense['budgetExceptionAmount'])) {
+        return false;
+    }
+
+    $authorized = round((float) $expense['budgetExceptionAmount'], 2);
+    $amount = expenseCountedAmount($countAgainstBudget, $status, $cost, $paymentAmount);
+
+    return $amount <= $authorized + 0.001;
+}
+
+function budgetSpendingAllowed($balance, $expense, $countAgainstBudget, $status, $cost, $paymentAmount)
+{
+    if (budgetExceptionCovers($expense, $countAgainstBudget, $status, $cost, $paymentAmount)) {
+        return true;
+    }
+
+    return budgetAmountFits($balance, $countAgainstBudget, $status, $cost, $paymentAmount);
+}
+
+function expenseExceptionDateAllowed($date)
+{
+    if (!is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+        return false;
+    }
+    $parsed = DateTime::createFromFormat('Y-m-d', $date);
+    if (!$parsed || $parsed->format('Y-m-d') !== $date) {
+        return false;
+    }
+
+    return $date <= date('Y-m-d');
+}
+
+function collectExpenseExceptionPhotos()
+{
+    $photos = array();
+    foreach (array('exceptionFile1', 'exceptionFile2', 'exceptionFile3') as $name) {
+        if (empty($_FILES[$name]) || !is_array($_FILES[$name])) {
+            continue;
+        }
+        if (($_FILES[$name]['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE || ($_FILES[$name]['name'] ?? '') === '') {
+            continue;
+        }
+        $photos[] = $_FILES[$name];
+    }
+
+    return $photos;
+}
+
+function expenseExceptionPhotosAreImages(array $photos)
+{
+    $extensions = array('jpg', 'jpeg', 'png', 'gif', 'webp');
+    foreach ($photos as $photo) {
+        if (($photo['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK) {
+            return false;
+        }
+        $extension = strtolower(pathinfo((string) ($photo['name'] ?? ''), PATHINFO_EXTENSION));
+        if (!in_array($extension, $extensions, true)) {
+            return false;
+        }
+        $tmp = (string) ($photo['tmp_name'] ?? '');
+        if ($tmp === '' || @getimagesize($tmp) === false) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+function storeExpenseExceptionPhotos($fileUploader, array $photos, $title)
+{
+    $stored = array();
+    foreach ($photos as $photo) {
+        $path = $fileUploader->uploadFromPost($photo, $title.' board');
+        if (empty($path)) {
+            return $stored;
+        }
+        $stored[] = $path;
+    }
+
+    return $stored;
+}
+
+function deleteExpenseExceptionPhotos(array $paths, $absolutePath)
+{
+    $root = rtrim((string) $absolutePath, '/');
+    foreach ($paths as $path) {
+        $path = (string) $path;
+        if ($path === '' || strpos($path, '..') !== false) {
+            continue;
+        }
+        $file = $root.'/'.ltrim($path, '/');
+        if (is_file($file)) {
+            unlink($file);
+        }
+    }
+}
+
+function personIsSchoolExpenseApprover($connection2, $gibbonPersonID)
+{
+    $result = $connection2->prepare("SELECT gibbonFinanceExpenseApprover.gibbonPersonID FROM gibbonFinanceExpenseApprover JOIN gibbonPerson ON (gibbonFinanceExpenseApprover.gibbonPersonID=gibbonPerson.gibbonPersonID) WHERE gibbonPerson.status='Full' AND gibbonFinanceExpenseApprover.gibbonPersonID=:gibbonPersonID");
+    $result->execute(array('gibbonPersonID' => $gibbonPersonID));
+
+    return $result->rowCount() == 1;
+}
+
+function schoolApproverTurn($connection2, $gibbonPersonID, $gibbonFinanceExpenseID)
+{
+    global $container;
+
+    $expenseApprovalType = $container->get(SettingGateway::class)->getSettingByScope('Finance', 'expenseApprovalType');
+    if ($expenseApprovalType == 'One Of' || $expenseApprovalType == 'Two Of') {
+        $result = $connection2->prepare("SELECT gibbonFinanceExpenseLogID FROM gibbonFinanceExpenseLog WHERE gibbonFinanceExpenseID=:gibbonFinanceExpenseID AND gibbonPersonID=:gibbonPersonID AND action IN ('Approval - Partial - School', 'Approval - Over Budget')");
+        $result->execute(array('gibbonFinanceExpenseID' => $gibbonFinanceExpenseID, 'gibbonPersonID' => $gibbonPersonID));
+
+        return $result->rowCount() < 1;
+    }
+    if ($expenseApprovalType != 'Chain Of All') {
+        return false;
+    }
+
+    $result = $connection2->prepare("SELECT gibbonPerson.gibbonPersonID AS g1, gibbonFinanceExpenseLog.gibbonPersonID AS g2 FROM gibbonFinanceExpenseApprover JOIN gibbonPerson ON (gibbonFinanceExpenseApprover.gibbonPersonID=gibbonPerson.gibbonPersonID) LEFT JOIN gibbonFinanceExpenseLog ON (gibbonFinanceExpenseLog.gibbonPersonID=gibbonFinanceExpenseApprover.gibbonPersonID AND gibbonFinanceExpenseLog.action IN ('Approval - Partial - School', 'Approval - Over Budget') AND gibbonFinanceExpenseLog.gibbonFinanceExpenseID=:gibbonFinanceExpenseID) WHERE gibbonPerson.status='Full' ORDER BY sequenceNumber, surname, preferredName");
+    $result->execute(array('gibbonFinanceExpenseID' => $gibbonFinanceExpenseID));
+    if ($result->rowCount() < 1) {
+        return false;
+    }
+    $gibbonPersonIDNext = null;
+    foreach ($result->fetchAll() as $approver) {
+        if ($approver['g1'] != $approver['g2'] && is_null($gibbonPersonIDNext)) {
+            $gibbonPersonIDNext = $approver['g1'];
+        }
+    }
+
+    return !is_null($gibbonPersonIDNext) && (string) $gibbonPersonIDNext === (string) $gibbonPersonID;
+}
+
+function overBudgetApprovalAllowed($guid, $gibbonPersonID, $expense, $gibbonFinanceBudgetCycleID, $connection2)
+{
+    if (($expense['status'] ?? '') !== 'Requested' || ($expense['budgetException'] ?? 'N') === 'Y') {
+        return false;
+    }
+    if ((string) ($expense['gibbonPersonIDCreator'] ?? '') === (string) $gibbonPersonID) {
+        return false;
+    }
+    if (!personIsSchoolExpenseApprover($connection2, $gibbonPersonID)) {
+        return false;
+    }
+    if (($expense['statusApprovalBudgetCleared'] ?? 'N') === 'Y') {
+        return approvalRequired($guid, $gibbonPersonID, $expense['gibbonFinanceExpenseID'], $gibbonFinanceBudgetCycleID, $connection2) === true;
+    }
+
+    return schoolApproverTurn($connection2, $gibbonPersonID, $expense['gibbonFinanceExpenseID']);
+}
+
+function expenseExceptionFiles($pdo, $gibbonFinanceExpenseID)
+{
+    try {
+        $result = $pdo->executeQuery(
+            array('gibbonFinanceExpenseID' => $gibbonFinanceExpenseID),
+            'SELECT path, sequenceNumber FROM gibbonFinanceExpenseExceptionFile WHERE gibbonFinanceExpenseID=:gibbonFinanceExpenseID ORDER BY sequenceNumber, gibbonFinanceExpenseExceptionFileID'
+        );
+
+        return $result->fetchAll();
+    } catch (\Throwable $e) {
+        return array();
+    }
+}
+
+function renderExpenseExceptionHtml($expense, array $files)
+{
+    if (($expense['budgetException'] ?? 'N') !== 'Y') {
+        return '';
+    }
+
+    global $session;
+    $amount = number_format((float) ($expense['budgetExceptionAmount'] ?? 0), 2, '.', ',');
+    $balance = number_format((float) ($expense['budgetExceptionBalance'] ?? 0), 2, '.', ',');
+    $overrun = number_format((float) ($expense['budgetExceptionOverrun'] ?? 0), 2, '.', ',');
+    $allocation = number_format((float) ($expense['budgetExceptionAllocation'] ?? 0), 2, '.', ',');
+    $spent = number_format((float) ($expense['budgetExceptionSpent'] ?? 0), 2, '.', ',');
+    $requested = number_format((float) ($expense['budgetExceptionRequested'] ?? 0), 2, '.', ',');
+    $html = '<div class="warning">';
+    $html .= '<b>'.__('This expense was approved over budget.').'</b><br/>';
+    $html .= sprintf(__('Authorized amount: %1$s. Budget before this expense: %2$s. Overrun: %3$s.'), $amount, $balance, $overrun).'<br/>';
+    $html .= sprintf(__('Budget allocation at approval: %1$s. Already spent: %2$s. Already reserved by other requests: %3$s.'), $allocation, $spent, $requested).'<br/>';
+    $html .= __('Board resolution date').': '.Format::date($expense['budgetExceptionResolutionDate'] ?? '').'<br/>';
+    $html .= __('Reason').': '.nl2br(htmlspecialchars((string) ($expense['budgetExceptionReason'] ?? ''), ENT_QUOTES, 'UTF-8'));
+    $index = 1;
+    foreach ($files as $file) {
+        $path = (string) ($file['path'] ?? '');
+        if ($path === '' || strpos($path, '..') !== false) {
+            continue;
+        }
+        $href = htmlspecialchars(rtrim((string) $session->get('absoluteURL'), '/').'/'.ltrim($path, '/'), ENT_QUOTES, 'UTF-8');
+        $label = htmlspecialchars(__('Board authorization photograph').' '.$index, ENT_QUOTES, 'UTF-8');
+        $html .= '<div style="margin-top: 0.5rem">'.Format::photo($path, 75).' <a target="_blank" href="'.$href.'">'.$label.'</a></div>';
+        ++$index;
+    }
+    $html .= '</div>';
+
+    return $html;
+}
+
+function notifyOverBudgetApproval($notificationSender, $expense, $gibbonFinanceBudgetCycleID, $overrun, $actorPersonID, $connection2)
+{
+    $expenseID = $expense['gibbonFinanceExpenseID'];
+    $budgetID = $expense['gibbonFinanceBudgetID'];
+    $view = "/index.php?q=/modules/Finance/expenses_manage_view.php&gibbonFinanceExpenseID=$expenseID&gibbonFinanceBudgetCycleID=$gibbonFinanceBudgetCycleID&status2=&gibbonFinanceBudgetID2=$budgetID";
+    $overrunText = number_format((float) $overrun, 2, '.', ',');
+    $notificationSender->addNotification(
+        $expense['gibbonPersonIDCreator'],
+        sprintf(__('Your expense request for "%1$s" in budget "%2$s" has been approved over budget. Overrun: %3$s.'), $expense['title'], $expense['budget'], $overrunText),
+        'Finance',
+        $view
+    );
+
+    $holders = $connection2->prepare("SELECT gibbonPersonID FROM gibbonFinanceBudgetPerson WHERE gibbonFinanceBudgetID=:gibbonFinanceBudgetID AND access='Full'");
+    $holders->execute(array('gibbonFinanceBudgetID' => $budgetID));
+    $holderText = sprintf(__('The expense "%1$s" in budget "%2$s" was approved over budget. Overrun: %3$s.'), $expense['title'], $expense['budget'], $overrunText);
+    while ($holder = $holders->fetch()) {
+        if ((string) $holder['gibbonPersonID'] === (string) $expense['gibbonPersonIDCreator'] || (string) $holder['gibbonPersonID'] === (string) $actorPersonID) {
+            continue;
+        }
+        $notificationSender->addNotification($holder['gibbonPersonID'], $holderText, 'Finance', $view);
+    }
+    $notificationSender->sendNotifications();
+}
+
 function budgetOverspendMessage($balance)
 {
     return sprintf(__('This expense would exceed the budget. Budget before this expense: %1$s.'), number_format((float) $balance, 2, '.', ','));
@@ -1579,6 +1811,18 @@ if (isset($page, $_GET['return']) && $_GET['return'] === 'errorBudget') {
 if (isset($page, $_GET['return']) && $_GET['return'] === 'warningBudget') {
     $budgetAvailable = $_GET['budgetAvailable'] ?? '';
     $page->return->addReturn('warningBudget', budgetSubmitWarning(is_scalar($budgetAvailable) ? $budgetAvailable : 0));
+}
+if (isset($page, $_GET['return']) && $_GET['return'] === 'errorExceptionFields') {
+    $page->return->addReturn('errorExceptionFields', __('Over-budget approval needs a reason of at least 20 characters, a board resolution date that is not in the future, and 1 to 3 photographs (jpg, jpeg, png, gif, or webp).'));
+}
+if (isset($page, $_GET['return']) && $_GET['return'] === 'errorExceptionFit') {
+    $page->return->addReturn('errorExceptionFit', __('This budget can cover the expense. Use the standard approval.'));
+}
+if (isset($page, $_GET['return']) && $_GET['return'] === 'errorExceptionPerson') {
+    $page->return->addReturn('errorExceptionPerson', __('You cannot give over-budget approval for this expense.'));
+}
+if (isset($page, $_GET['return']) && $_GET['return'] === 'errorExceptionPhoto') {
+    $page->return->addReturn('errorExceptionPhoto', __('The board authorization photographs could not be saved.'));
 }
 
 function getInvoiceTotalFee($pdo, $gibbonFinanceInvoiceID, $status)

@@ -333,6 +333,18 @@ if (isActionAccessible($guid, $connection2, '/modules/Finance/expenses_manage_pr
 
 
 
+							<?php if (($row['budgetException'] ?? 'N') === 'Y') { ?>
+							<tr class='break'>
+								<td colspan=2>
+									<h3><?php echo __('Over-budget authorization') ?></h3>
+								</td>
+							</tr>
+							<tr>
+								<td colspan=2>
+									<?php echo renderExpenseExceptionHtml($row, expenseExceptionFiles($pdo, $gibbonFinanceExpenseID)); ?>
+								</td>
+							</tr>
+							<?php } ?>
 							<tr class='break'>
 								<td colspan=2>
 									<h3><?php echo __('Log') ?></h3>

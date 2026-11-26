@@ -153,6 +153,11 @@ if (isActionAccessible($guid, $connection2, '/modules/Finance/expenseRequest_man
                             $column->addLabel('purchaseDetails', __('Purchase Details'));
                             $column->addContent($values['purchaseDetails'])->setClass('w-full');
 
+                        if (($values['budgetException'] ?? 'N') === 'Y') {
+                            $form->addRow()->addHeading('Over-budget authorization', __('Over-budget authorization'));
+                            $form->addRow()->addContent(renderExpenseExceptionHtml($values, expenseExceptionFiles($pdo, $gibbonFinanceExpenseID)));
+                        }
+
                         $form->addRow()->addHeading('Log', __('Log'));
 
                         $expenseLog = $container->get(ExpenseLog::class)->create($gibbonFinanceExpenseID);

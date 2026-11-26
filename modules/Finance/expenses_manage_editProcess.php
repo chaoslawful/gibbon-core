@@ -132,7 +132,7 @@ if ($gibbonFinanceBudgetCycleID == '') { echo 'Fatal error loading this page!';
                                 $pdo->beginTransaction();
                                 $budgetTx = true;
                                 $balance = budgetBalanceBefore($pdo, $gibbonFinanceBudgetCycleID, $row['gibbonFinanceBudgetID'], $gibbonFinanceExpenseID, true);
-                                if (!budgetAmountFits($balance, $countAgainstBudget, $status, $row['cost'], $paymentAmount)) {
+                                if (!budgetSpendingAllowed($balance, $row, $countAgainstBudget, $status, $row['cost'], $paymentAmount)) {
                                     $pdo->rollBack();
                                     redirectBudgetDenied($URL, $balance);
                                 }

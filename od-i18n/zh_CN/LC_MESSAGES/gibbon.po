@@ -51543,3 +51543,81 @@ msgstr "凭证已送交时间"
 
 msgid "Latest Reissue Timestamp"
 msgstr "最近退回时间"
+
+msgid "Approve over budget"
+msgstr "超支特批"
+
+msgid "Approval - Over Budget"
+msgstr "超支特批"
+
+msgid "Over-budget authorization"
+msgstr "超支特批"
+
+msgid "Reason for the over-budget approval"
+msgstr "超支特批原因"
+
+msgid "At least 20 characters. Explain why this expense cannot wait, be reduced, or move to another budget."
+msgstr "至少 20 个字。说明这笔费用为什么不能推迟、削减或改到其他预算。"
+
+msgid "Board resolution date"
+msgstr "董事会决议日期"
+
+msgid "Board resolution date: %1$s"
+msgstr "董事会决议日期：%1$s"
+
+msgid "The date of the board decision. It cannot be in the future."
+msgstr "董事会作出决定的日期，不能晚于今天。"
+
+msgid "Board authorization photograph"
+msgstr "董事会授权证明照片"
+
+msgid "At least one photograph is required. jpg, jpeg, png, gif, or webp."
+msgstr "至少上传一张照片，格式为 jpg、jpeg、png、gif 或 webp。"
+
+msgid "Authorized amount: %1$s"
+msgstr "授权金额：%1$s"
+
+msgid "Budget before this expense: %1$s"
+msgstr "批准本笔之前的余额：%1$s"
+
+msgid "Overrun: %1$s"
+msgstr "超支额：%1$s"
+
+msgid "Reason: %1$s"
+msgstr "原因：%1$s"
+
+msgid "This expense was approved over budget."
+msgstr "这笔费用已按超支特批通过。"
+
+msgid "Authorized amount: %1$s. Budget before this expense: %2$s. Overrun: %3$s."
+msgstr "授权金额：%1$s。批准本笔之前的余额：%2$s。超支额：%3$s。"
+
+msgid "Budget allocation at approval: %1$s. Already spent: %2$s. Already reserved by other requests: %3$s."
+msgstr "特批当时的预算额度：%1$s。已支出：%2$s。其他申请已占用：%3$s。"
+
+msgid "Your expense request for \"%1$s\" in budget \"%2$s\" has been approved over budget. Overrun: %3$s."
+msgstr "您在预算\"%2$s\"中的费用申请\"%1$s\"已按超支特批通过。超支额：%3$s。"
+
+msgid "The expense \"%1$s\" in budget \"%2$s\" was approved over budget. Overrun: %3$s."
+msgstr "预算\"%2$s\"中的费用\"%1$s\"已按超支特批通过。超支额：%3$s。"
+
+msgid "Over-budget approval needs a reason of at least 20 characters, a board resolution date that is not in the future, and 1 to 3 photographs (jpg, jpeg, png, gif, or webp)."
+msgstr "超支特批需要至少 20 个字的原因、不晚于今天的董事会决议日期，以及 1 到 3 张照片（jpg、jpeg、png、gif 或 webp）。"
+
+msgid "This budget can cover the expense. Use the standard approval."
+msgstr "这个预算足够支付这笔费用，请使用普通批准。"
+
+msgid "You cannot give over-budget approval for this expense."
+msgstr "您不能对这笔费用做超支特批。"
+
+msgid "The board authorization photographs could not be saved."
+msgstr "董事会授权证明照片未能保存。"
+
+msgid "This expense exceeds the budget. A school expense approver who did not create the request can approve it after attaching photographs of the board authorization."
+msgstr "这笔费用超出预算。请由不是申请人的学校费用审批人附上董事会授权证明照片后再批准。"
+
+msgid "This expense exceeds the budget. Standard approval is unavailable. A school expense approver who did not create the request must approve it with photographs of the board authorization."
+msgstr "这笔费用超出预算，不能使用普通批准。必须由不是申请人的学校费用审批人附上董事会授权证明照片后做超支特批。"
+
+msgid "Over-budget approval is a separate authorization. It requires a written reason, the board resolution date, and photographs of the board authorization. The budget balance is allowed to become negative."
+msgstr "超支特批是单独的授权。必须填写书面原因和董事会决议日期，并上传董事会授权证明照片。预算余额允许变为负数。"

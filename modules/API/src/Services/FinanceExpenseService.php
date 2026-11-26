@@ -248,7 +248,8 @@ class FinanceExpenseService
         $this->db->beginTransaction();
         try {
             if ($decision === 'approve') {
-                $this->assertBudgetFits($row['gibbonFinanceBudgetCycleID'], $row['gibbonFinanceBudgetID'], $id, $row['countAgainstBudget'], $row['status'], $row['cost'], $row['paymentAmount'] ?? null);
+                // Over-budget authorization is only accepted on the web approval page, with photographs.
+                $this->assertBudgetFits($row['gibbonFinanceBudgetCycleID'], $row['gibbonFinanceBudgetID'], $id, $row['countAgainstBudget'], $row['status'], $row['cost'], $row['paymentAmount'] ?? null, $row);
                 if (($row['countAgainstBudget'] ?? '') === 'Y') {
                     $this->expenses->update($id, ['budgetEncumbered' => 'Y']);
                 }
@@ -314,7 +315,7 @@ class FinanceExpenseService
         if (expenseCountsAgainstBudget($row['countAgainstBudget'], 'Paid')) {
             $this->db->beginTransaction();
             try {
-                $this->assertBudgetFits($row['gibbonFinanceBudgetCycleID'], $row['gibbonFinanceBudgetID'], $id, $row['countAgainstBudget'], 'Paid', $row['cost'], $data['paymentAmount']);
+                $this->assertBudgetFits($row['gibbonFinanceBudgetCycleID'], $row['gibbonFinanceBudgetID'], $id, $row['countAgainstBudget'], 'Paid', $row['cost'], $data['paymentAmount'], $row);
                 $this->expenses->update($id, $data);
                 $this->addLog($id, 'Reimbursement', (string) ($body['comment'] ?? ''));
                 if (!empty($voucherStart)) {
@@ -399,9 +400,13 @@ class FinanceExpenseService
         $this->db->commit();
     }
 
-    protected function assertBudgetFits($cycleId, $budgetId, $excludeId, $countAgainstBudget, $status, $cost, $paymentAmount): void
+    protected function assertBudgetFits($cycleId, $budgetId, $excludeId, $countAgainstBudget, $status, $cost, $paymentAmount, $expense = null): void
     {
         if (!expenseCountsAgainstBudget($countAgainstBudget, $status)) {
+            return;
+        }
+        if (budgetExceptionCovers($expense, $countAgainstBudget, $status, $cost, $paymentAmount)) {
+            budgetBalanceBefore($this->db, $cycleId, $budgetId, $excludeId, true);
             return;
         }
         $balance = budgetBalanceBefore($this->db, $cycleId, $budgetId, $excludeId, true);
