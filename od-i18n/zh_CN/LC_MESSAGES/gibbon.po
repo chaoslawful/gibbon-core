@@ -51621,3 +51621,6 @@ msgstr "这笔费用超出预算，不能使用普通批准。必须由不是申
 
 msgid "Over-budget approval is a separate authorization. It requires a written reason, the board resolution date, and photographs of the board authorization. The budget balance is allowed to become negative."
 msgstr "超支特批是单独的授权。必须填写书面原因和董事会决议日期，并上传董事会授权证明照片。预算余额允许变为负数。"
+
+msgid "Approved over budget"
+msgstr "已超支特批"

@@ -77,6 +77,10 @@ class ExpenseGateway extends QueryableGateway
                     ->bindValue('gibbonFinanceBudgetID', $gibbonFinanceBudgetID);
             },
             'status' => function ($query, $status) {
+                if ($status === 'Over Budget') {
+                    return $query->where("gibbonFinanceExpense.budgetException = 'Y'");
+                }
+
                 return $query
                     ->where('gibbonFinanceExpense.status = :status')
                     ->bindValue('status', $status);

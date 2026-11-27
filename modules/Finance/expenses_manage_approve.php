@@ -319,13 +319,13 @@ if (isActionAccessible($guid, $connection2, '/modules/Finance/expenses_manage_ap
                                     $form->toggleVisibilityByClass('overBudgetFields')->onSelect('approval')->when('Approval - Over Budget');
                                     $row = $form->addRow()->addClass('overBudgetFields');
                                         $row->addLabel('exceptionReason', __('Reason for the over-budget approval'))->description(__('At least 20 characters. Explain why this expense cannot wait, be reduced, or move to another budget.'));
-                                        $row->addTextArea('exceptionReason')->setRows(6)->setClass('w-full');
+                                        $row->addTextArea('exceptionReason')->setRows(6)->setClass('w-full')->required();
                                     $row = $form->addRow()->addClass('overBudgetFields');
                                         $row->addLabel('exceptionResolutionDate', __('Board resolution date'))->description(__('The date of the board decision. It cannot be in the future.'));
-                                        $row->addDate('exceptionResolutionDate');
+                                        $row->addDate('exceptionResolutionDate')->required();
                                     $row = $form->addRow()->addClass('overBudgetFields');
                                         $row->addLabel('exceptionFile1', __('Board authorization photograph'))->description(__('At least one photograph is required. jpg, jpeg, png, gif, or webp.'));
-                                        $row->addFileUpload('exceptionFile1')->accepts('.jpg,.jpeg,.png,.gif,.webp');
+                                        $row->addFileUpload('exceptionFile1')->accepts('.jpg,.jpeg,.png,.gif,.webp')->required();
                                     $row = $form->addRow()->addClass('overBudgetFields');
                                         $row->addLabel('exceptionFile2', __('Board authorization photograph').' 2');
                                         $row->addFileUpload('exceptionFile2')->accepts('.jpg,.jpeg,.png,.gif,.webp');

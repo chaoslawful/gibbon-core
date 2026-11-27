@@ -186,6 +186,7 @@ if (isActionAccessible($guid, $connection2, '/modules/Finance/expenses_manage.ph
         'Requested' => __('Requested'),
         'Requested - Approval Required' => __('Requested - Approval Required'),
         'Approved' => __('Approved'),
+        'Over Budget' => __('Approved over budget'),
         'Rejected' => __('Rejected'),
         'Cancelled' => __('Cancelled'),
         'Ordered' => __('Ordered'),
