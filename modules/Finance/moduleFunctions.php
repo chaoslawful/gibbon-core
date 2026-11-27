@@ -2298,4 +2298,82 @@ function renderExpenseVoucherSchemaForm($absoluteURL, $returnAddress)
 
     return $form->getOutput();
 }
+
+function expensePaymentDateValue($value)
+{
+    $value = trim((string) $value);
+    if ($value === '') {
+        return '';
+    }
+
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value)) {
+        $value = Format::dateConvert($value);
+    }
+
+    if (!is_string($value) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $matches)) {
+        return '';
+    }
+
+    return checkdate((int) $matches[2], (int) $matches[3], (int) $matches[1]) ? $value : '';
+}
+
+function expensePaymentDateFilter($mode, $from, $to)
+{
+    $mode = $mode === 'range' || $mode === 'unset' ? $mode : '';
+    if ($mode !== 'range') {
+        return [
+            'mode' => $mode,
+            'from' => '',
+            'to' => '',
+            'filter' => $mode === 'unset' ? 'unset' : '',
+        ];
+    }
+
+    $from = expensePaymentDateValue($from);
+    $to = expensePaymentDateValue($to);
+    if ($from !== '' && $to !== '' && $from > $to) {
+        [$from, $to] = [$to, $from];
+    }
+
+    return [
+        'mode' => 'range',
+        'from' => $from,
+        'to' => $to,
+        'filter' => ($from === '' && $to === '') ? '' : $from.':'.$to,
+    ];
+}
+
+function expensePaymentDateSummary($from, $to)
+{
+    $from = expensePaymentDateValue($from);
+    $to = expensePaymentDateValue($to);
+    $fromDate = $from !== '' ? DateTimeImmutable::createFromFormat('!Y-m-d', $from) : false;
+    $toDate = $to !== '' ? DateTimeImmutable::createFromFormat('!Y-m-d', $to) : false;
+    if (!$fromDate instanceof DateTimeImmutable && !$toDate instanceof DateTimeImmutable) {
+        return '';
+    }
+    if ($fromDate instanceof DateTimeImmutable && $toDate instanceof DateTimeImmutable && $from > $to) {
+        [$fromDate, $toDate, $from, $to] = [$toDate, $fromDate, $to, $from];
+    }
+    if ($fromDate instanceof DateTimeImmutable && $toDate instanceof DateTimeImmutable
+        && $fromDate->format('Y-m') === $toDate->format('Y-m')
+        && $fromDate->format('d') === '01'
+        && $toDate->format('d') === $fromDate->format('t')) {
+        return $fromDate->format('Y').'年'.((int) $fromDate->format('n')).'月';
+    }
+
+    $text = function (DateTimeImmutable $date, $withYear) {
+        $label = ((int) $date->format('n')).'月'.((int) $date->format('j')).'日';
+        return $withYear ? $date->format('Y').'年'.$label : $label;
+    };
+    if ($fromDate instanceof DateTimeImmutable && $toDate instanceof DateTimeImmutable) {
+        if ($from === $to) {
+            return $text($fromDate, true);
+        }
+        $end = $fromDate->format('Y') === $toDate->format('Y') ? $text($toDate, false) : $text($toDate, true);
+        return $text($fromDate, true).' – '.$end;
+    }
+
+    return $text($fromDate instanceof DateTimeImmutable ? $fromDate : $toDate, true);
+}
 // XXX: ends here

@@ -51624,3 +51624,18 @@ msgstr "超支特批是单独的授权。必须填写书面原因和董事会决
 
 msgid "Approved over budget"
 msgstr "已超支特批"
+
+msgid "Specific Range"
+msgstr "指定范围"
+
+msgid "Not Yet Entered"
+msgstr "尚未填写"
+
+msgid "Whole Month"
+msgstr "月份"
+
+msgid "Do not limit to one month"
+msgstr "不使用整月"
+
+msgid "Select a date range"
+msgstr "选择日期范围"

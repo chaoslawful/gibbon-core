@@ -111,9 +111,53 @@ class ExpenseGateway extends QueryableGateway
                     ->where('gibbonFinanceExpense.voucherStatus = :voucherStatus')
                     ->bindValue('voucherStatus', $voucher);
             },
+            'paymentDate' => function ($query, $paymentDate) {
+                if ($paymentDate === 'unset') {
+                    return $query->where("(gibbonFinanceExpense.paymentDate IS NULL OR gibbonFinanceExpense.paymentDate = '0000-00-00')");
+                }
+
+                [$from, $to] = self::paymentDateBounds($paymentDate);
+                if ($from === '' && $to === '') {
+                    return $query;
+                }
+
+                $query->where('gibbonFinanceExpense.paymentDate IS NOT NULL')
+                    ->where("gibbonFinanceExpense.paymentDate > '0000-00-00'");
+                if ($from !== '') {
+                    $query->where('gibbonFinanceExpense.paymentDate >= :paymentDateFrom')
+                        ->bindValue('paymentDateFrom', $from);
+                }
+                if ($to !== '') {
+                    $query->where('gibbonFinanceExpense.paymentDate <= :paymentDateTo')
+                        ->bindValue('paymentDateTo', $to);
+                }
+
+                return $query;
+            },
         ]);
 
         return $this->runQuery($query, $criteria);
+    }
+
+    private static function paymentDateBounds($value)
+    {
+        $parts = explode(':', (string) $value, 2);
+        $from = self::paymentDateBound($parts[0] ?? '');
+        $to = self::paymentDateBound($parts[1] ?? '');
+        if ($from !== '' && $to !== '' && $from > $to) {
+            return [$to, $from];
+        }
+
+        return [$from, $to];
+    }
+
+    private static function paymentDateBound($value)
+    {
+        if (!is_string($value) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $matches)) {
+            return '';
+        }
+
+        return checkdate((int) $matches[2], (int) $matches[3], (int) $matches[1]) ? $value : '';
     }
 
     public function getExpenseByBudgetID($gibbonFinanceBudgetCycleID, $gibbonFinanceExpenseID)
